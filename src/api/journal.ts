@@ -1,4 +1,4 @@
-import { api } from '@/api/client';
+import { API_BASE_URL, api } from '@/api/client';
 import type { Paginated } from '@/api/admin';
 
 /*
@@ -71,5 +71,5 @@ export async function fetchJournalOptions(): Promise<JournalOptions> {
 export function journalExportUrl(filters: JournalFilters): string {
     const query = new URLSearchParams(Object.entries(journalParams(filters, false)).map(([k, v]) => [k, String(v)])).toString();
 
-    return `/api/v1/admin/audit-logs/export${query ? `?${query}` : ''}`;
+    return `${API_BASE_URL}/admin/audit-logs/export${query ? `?${query}` : ''}`;
 }

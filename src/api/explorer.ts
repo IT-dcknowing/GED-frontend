@@ -1,4 +1,4 @@
-import { api } from '@/api/client';
+import { API_BASE_URL, api } from '@/api/client';
 
 /*
 | Explorateur documentaire (maquette du module documents, décisions X1 à X7 du 29/11/2026).
@@ -271,7 +271,7 @@ export async function checkZip(ids: number[]): Promise<ZipPlan> {
 }
 
 /** Téléchargement natif du ZIP par le navigateur (flux, sans chargement en mémoire). */
-export const zipUrl = (ids: number[]) => `/api/v1/documents/bulk/zip?ids=${ids.join(',')}`;
+export const zipUrl = (ids: number[]) => `${API_BASE_URL}/documents/bulk/zip?ids=${ids.join(',')}`;
 
 export async function deleteDocument(id: number, reason: string): Promise<void> {
     await api.delete(`/documents/${id}`, { data: { reason: reason.trim() || null } });
@@ -309,9 +309,9 @@ export async function deleteFolder(id: number): Promise<void> {
 }
 
 /** Adresses servies par l'API (cookie de session) : visionneuse et téléchargement. */
-export const previewUrl = (id: number) => `/api/v1/documents/${id}/preview`;
-export const downloadUrl = (id: number) => `/api/v1/documents/${id}/download`;
-export const versionDownloadUrl = (id: number, versionId: number) => `/api/v1/documents/${id}/versions/${versionId}/download`;
+export const previewUrl = (id: number) => `${API_BASE_URL}/documents/${id}/preview`;
+export const downloadUrl = (id: number) => `${API_BASE_URL}/documents/${id}/download`;
+export const versionDownloadUrl = (id: number, versionId: number) => `${API_BASE_URL}/documents/${id}/versions/${versionId}/download`;
 
 export function formatSize(bytes: number): string {
     if (bytes <= 0) return '0 Ko';

@@ -16,7 +16,17 @@ npm run dev
 
 Ouvrir **http://localhost:5173**. Vite transmet `/api` et `/sanctum` au backend (port 8004) : le navigateur ne voit qu'une seule origine, sans configuration CORS, et le cookie de session Sanctum fonctionne. Les domaines autorisés sont déclarés dans `SANCTUM_STATEFUL_DOMAINS` du `.env` Laravel.
 
-Pour viser un autre backend : variable d'environnement `VITE_BACKEND_URL`.
+Pour viser un autre backend : variable `VITE_BACKEND_URL` (dans `.env.local`, ignoré par Git).
+
+## Variables d'environnement
+
+| Variable | Fichier | Rôle |
+|----------|---------|------|
+| `VITE_API_URL` | `.env` (vide), `.env.production` (`https://api-ged.dc-knowing.com`) | Origine de l'API, sans `/api/v1`. Vide : même origine (proxy Vite). |
+| `VITE_BACKEND_URL` | `.env` | Développement : cible du proxy Vite. |
+| `VITE_PLATFORM_NAME` | `.env` | Nom affiché de la plateforme. |
+
+Les variables `VITE_*` sont intégrées au JavaScript compilé : jamais de secret dedans.
 
 ## Commandes
 

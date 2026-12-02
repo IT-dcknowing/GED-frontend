@@ -3,12 +3,21 @@ import axios, { isAxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { emitAuthEvent } from '@/app/authEvents';
 
 /**
+ * Origine de l'API (VITE_API_URL, ex. https://api-ged.dc-knowing.com).
+ * Vide : même origine que le frontend (développement via le proxy Vite, tests).
+ */
+const API_ORIGIN: string = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').trim().replace(/\/+$/, '');
+
+/** Préfixe des routes de l'API, à utiliser aussi pour les liens ouverts directement par le navigateur. */
+export const API_BASE_URL = `${API_ORIGIN}/api/v1`;
+
+/**
  * Client HTTP unique vers l'API Laravel.
  * Authentification Sanctum par cookie de session : le jeton CSRF (cookie XSRF-TOKEN)
  * est renvoyé automatiquement par Axios dans l'en-tête X-XSRF-TOKEN.
  */
 export const api = axios.create({
-    baseURL: '/api/v1',
+    baseURL: API_BASE_URL,
     withCredentials: true,
     withXSRFToken: true,
     headers: {
@@ -19,7 +28,7 @@ export const api = axios.create({
 
 /** Obtient le cookie CSRF de Sanctum, à appeler avant les requêtes d'authentification. */
 export async function ensureCsrfCookie(): Promise<void> {
-    await api.get('/sanctum/csrf-cookie', { baseURL: '' });
+    await api.get('/sanctum/csrf-cookie', { baseURL: API_ORIGIN });
 }
 
 type LaravelErrorBody = {
