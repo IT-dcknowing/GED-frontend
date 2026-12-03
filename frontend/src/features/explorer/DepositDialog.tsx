@@ -1,4 +1,4 @@
-import { Upload, X } from 'lucide-react';
+import { Plus, Upload, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 
 import { apiErrorMessage } from '@/api/client';
@@ -7,8 +7,9 @@ import { FormAlert } from '@/components/form/FormAlert';
 import { Select } from '@/components/form/SelectField';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { isEnterprise, useCurrentUser } from '@/features/auth/useAuth';
+import { hasPermission, isEnterprise, useCurrentUser } from '@/features/auth/useAuth';
 import { FileBadge } from '@/features/explorer/DocumentsTable';
+import { QuickTypeDialog } from '@/features/explorer/QuickTypeDialog';
 import { ancestors, buildIndex, findTarget, flatten } from '@/features/explorer/tree';
 import { useDeposit, useDocumentTypes, useTree } from '@/features/explorer/useExplorer';
 import { serverFieldErrors } from '@/lib/serverErrors';
@@ -79,6 +80,9 @@ export function DepositDialog({
     const [prefilled, setPrefilled] = useState(false);
     // Type soumis à validation : soumettre (par défaut) ou garder en brouillon.
     const [submitNow, setSubmitNow] = useState(true);
+    // Bouton « + » du type de document : réservé aux comptes qui gèrent les types (Paramètres).
+    const [newTypeOpen, setNewTypeOpen] = useState(false);
+    const canCreateType = hasPermission(me, 'settings.documentary');
 
     const tree = useTree(space, space === 'client' ? clientId : null);
     const index = useMemo(() => buildIndex(tree.data?.folders ?? []), [tree.data]);
@@ -197,6 +201,24 @@ export function DepositDialog({
     };
 
     const groups = [...new Set(spaceTypes.map((t) => t.group ?? 'Autres'))];
+
+    // Rubrique proposée pour un nouveau type : celle du type choisi, sinon celle du dossier ouvert.
+    const suggestionFolder = space === 'cabinet' ? (cabFolderId ?? preset?.folderId ?? null) : preset?.space === space ? (preset?.folderId ?? null) : null;
+    const suggestedTarget =
+        type?.target ??
+        (suggestionFolder !== null
+            ? (ancestors(index, suggestionFolder)
+                  .map((f) => f.model_key)
+                  .filter((k): k is string => Boolean(k))
+                  .sort((a, b) => b.length - a.length)[0] ?? null)
+            : null);
+
+    const onTypeCreated = (created: DocumentTypeOption) => {
+        setNewTypeOpen(false);
+        setTypeId(created.id);
+        setSubId(null);
+        if (space === 'cabinet') setCabFolderId(findTarget(index, created.target, null)?.id ?? cabFolderId);
+    };
     const pathLabel = target
         ? ancestors(index, target.id)
               .filter((f) => f.kind !== 'client')
@@ -320,7 +342,9 @@ export function DepositDialog({
                 )}
 
                 <Field label="Type de document" required hint={space === 'client' ? 'Le type détermine le dossier de rangement chez le client.' : undefined}>
+                    <div className="flex gap-2">
                     <Select
+                        className="min-w-0 flex-1"
                         value={typeId ?? ''}
                         onChange={(event) => {
                             const id = Number(event.target.value) || null;
@@ -330,7 +354,7 @@ export function DepositDialog({
                             if (space === 'cabinet' && t) setCabFolderId(findTarget(index, t.target, null)?.id ?? null);
                         }}
                     >
-                        <option value="">Choisir le type de document</option>
+                        <option value="">{types.isPending ? 'Chargement des types de documents…' : 'Choisir le type de document'}</option>
                         {groups.map((group) => (
                             <optgroup key={group} label={group}>
                                 {spaceTypes
@@ -343,7 +367,37 @@ export function DepositDialog({
                             </optgroup>
                         ))}
                     </Select>
+                    {canCreateType && (
+                        <button
+                            type="button"
+                            title="Ajouter un type de document"
+                            aria-label="Ajouter un type de document"
+                            onClick={(event) => {
+                                event.preventDefault();
+                                setNewTypeOpen(true);
+                            }}
+                            className="inline-flex size-[38px] shrink-0 items-center justify-center rounded-[9px] border border-line bg-white text-or-brun hover:border-or hover:bg-sable"
+                        >
+                            <Plus aria-hidden="true" className="size-4" />
+                        </button>
+                    )}
+                    </div>
                 </Field>
+                {types.isError && (
+                    <div className="-mt-1.5 flex flex-wrap items-center gap-2 text-[12px] text-danger" role="alert">
+                        La liste des types de documents n'a pas pu être chargée : {apiErrorMessage(types.error)}
+                        <button type="button" onClick={() => void types.refetch()} className="font-semibold text-or-brun underline">
+                            Réessayer
+                        </button>
+                    </div>
+                )}
+                {types.data && spaceTypes.length === 0 && (
+                    <p className="-mt-1.5 text-[12px] text-ink-3" role="status">
+                        {canCreateType
+                            ? "Aucun type de document n'est disponible pour cet espace : ajoutez-en un avec le bouton « + »."
+                            : "Aucun type de document n'est disponible pour cet espace : demandez au responsable GED d'en créer un dans Paramètres."}
+                    </p>
+                )}
 
                 {space === 'client' && client && type?.target?.startsWith('ex/') && (
                     <div className="grid gap-3 sm:grid-cols-2">
@@ -458,6 +512,16 @@ export function DepositDialog({
                     </span>
                 </div>
             </div>
+            {canCreateType && (
+                <QuickTypeDialog
+                    open={newTypeOpen}
+                    space={space}
+                    suggestedTarget={suggestedTarget}
+                    suggestedCategory={type?.group ?? null}
+                    onClose={() => setNewTypeOpen(false)}
+                    onCreated={onTypeCreated}
+                />
+            )}
         </Modal>
     );
 }

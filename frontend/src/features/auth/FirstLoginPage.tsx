@@ -4,7 +4,8 @@ import { useNavigate } from 'react-router';
 import { FormAlert } from '@/components/form/FormAlert';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 import { ChangePasswordForm } from '@/features/auth/ChangePasswordForm';
-import { useCurrentUser, useLogout } from '@/features/auth/useAuth';
+import { useLogoutConfirm } from '@/features/auth/LogoutConfirm';
+import { useCurrentUser } from '@/features/auth/useAuth';
 
 /**
  * Première connexion (règles B3, B4) : le mot de passe temporaire doit être remplacé
@@ -13,7 +14,7 @@ import { useCurrentUser, useLogout } from '@/features/auth/useAuth';
 export function FirstLoginPage() {
     const navigate = useNavigate();
     const { data: user } = useCurrentUser();
-    const logoutMutation = useLogout();
+    const logout = useLogoutConfirm();
 
     return (
         <AuthLayout
@@ -33,14 +34,14 @@ export function FirstLoginPage() {
 
             <button
                 type="button"
-                onClick={() =>
-                    logoutMutation.mutate(undefined, { onSettled: () => navigate('/connexion', { replace: true }) })
-                }
+                onClick={logout.request}
+                disabled={logout.pending}
                 className="mt-5 inline-flex items-center gap-1.5 text-[13px] font-medium text-or-brun hover:underline"
             >
                 <LogOut aria-hidden="true" className="size-3.5" />
                 Se déconnecter
             </button>
+            {logout.dialog}
         </AuthLayout>
     );
 }

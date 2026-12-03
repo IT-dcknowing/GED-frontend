@@ -54,7 +54,7 @@ function RejectDialog({
         >
             {error && <FormAlert tone="error">{error}</FormAlert>}
             <p className="mb-3 text-[13px] leading-relaxed text-ink-2">
-                <strong>Règle RG-10 :</strong> le rejet doit comporter un motif. Le déposant pourra corriger le document et soumettre une nouvelle version.
+                <strong>Motif obligatoire :</strong> le rejet doit comporter un motif. Le déposant pourra corriger le document et soumettre une nouvelle version.
             </p>
             <label className="block">
                 <span className="mb-[5px] block text-xs font-semibold text-ink-2">

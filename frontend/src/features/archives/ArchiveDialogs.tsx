@@ -51,7 +51,7 @@ export function ConfirmArchiveDialog({
             {exercise && (
                 <p className="mb-3 text-[13px] leading-relaxed text-ink-2">
                     Après confirmation, l'exercice <strong>{exercise.year}</strong> et ses {exercise.documents} document(s) restent en <strong>lecture seule</strong>.
-                    L'opération est journalisée et n'est réversible que par une réouverture exceptionnelle motivée (RG-12). Proposition de{' '}
+                    L'opération est journalisée et n'est réversible que par une réouverture exceptionnelle motivée. Proposition de{' '}
                     {exercise.proposal?.by ?? 'compte supprimé'}.
                 </p>
             )}
@@ -82,7 +82,7 @@ const REASON_TEXT: Record<ReasonKind, { title: string; rule: string; field: stri
     },
     reopen: {
         title: 'Réouverture exceptionnelle',
-        rule: "Règle RG-12 : la réouverture d'un dossier archivé doit être autorisée, motivée et journalisée. L'exercice redevient « clôturé ».",
+        rule: "La réouverture d'un dossier archivé doit être autorisée, motivée et journalisée. L'exercice redevient « clôturé ».",
         field: 'Motif de la réouverture',
         placeholder: 'ex. correction demandée par le commissaire aux comptes',
         button: 'Autoriser la réouverture',

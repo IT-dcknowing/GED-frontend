@@ -22,6 +22,7 @@ import {
     type ExplorerDocument,
     type ExplorerFolder,
 } from '@/api/explorer';
+import { createDocumentType, fetchSettings, type SettingsOverview } from '@/api/settings';
 import { renderApp } from '@/test/renderWithRouter';
 
 vi.mock('@/api/auth', () => ({
@@ -50,6 +51,12 @@ vi.mock('@/api/explorer', async (importOriginal) => ({
     checkZip: vi.fn(),
     createFolder: vi.fn(),
     restoreVersion: vi.fn(),
+}));
+
+vi.mock('@/api/settings', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/api/settings')>()),
+    fetchSettings: vi.fn(),
+    createDocumentType: vi.fn(),
 }));
 
 const LAZY = { timeout: 10000 };
@@ -459,5 +466,65 @@ describe('Explorateur : traitements des documents (étape 3)', () => {
         expect(within(sheet).getByRole('alert')).toHaveTextContent('Virus détecté.');
         expect(within(sheet).getByText('Virus détecté : fichier bloqué')).toBeInTheDocument();
         expect(within(sheet).queryByRole('link', { name: 'Télécharger' })).not.toBeInTheDocument();
+    }, 30000);
+
+    it('ajoute un type de document depuis le dépôt avec le bouton « + » et le sélectionne', async () => {
+        const user = userEvent.setup();
+        vi.mocked(fetchCurrentUser).mockResolvedValue({ ...USER, permissions: [...USER.permissions, 'settings.documentary'] });
+        vi.mocked(fetchSettings).mockResolvedValue({
+            categories: [
+                { id: 7, code: 'PIECES', name: 'Pièces comptables', types: 6 },
+                { id: 8, code: 'AUTRE', name: 'Autre', types: 1 },
+            ],
+            targets: [
+                { key: 'inbox', label: 'À classer', space: 'client' },
+                { key: 'ex/pc/ach', label: 'EX_AAAA › 01 Pièces comptables › 01 Achats', space: 'client' },
+                { key: 'cab/fin', label: 'Espace Cabinet › 03 Finances', space: 'cabinet' },
+            ],
+        } as unknown as SettingsOverview);
+        vi.mocked(createDocumentType).mockImplementation(async () => {
+            // Le serveur renvoie ensuite le nouveau type dans la liste du dépôt.
+            const types = await listDocumentTypes();
+            vi.mocked(listDocumentTypes).mockResolvedValue([
+                ...types,
+                { id: 50, code: 'AVO-01', name: 'Avoir fournisseur', group: 'Pièces comptables', space: 'client', target: 'ex/pc/ach', cabinet_only: false, requires_validation: false },
+            ]);
+
+            return {
+                id: 50, code: 'AVO-01', name: 'Avoir fournisseur', requires_validation: false, is_active: true, space: 'client', target: 'ex/pc/ach', cabinet_only: false,
+                category: { id: 7, code: 'PIECES', name: 'Pièces comptables' },
+            };
+        });
+        renderApp(PATH);
+
+        const tree = await screen.findByRole('tree', { name: 'Arborescence' }, LAZY);
+        await user.click(within(tree).getByRole('button', { name: '01 Achats' }));
+        await user.click(await screen.findByRole('button', { name: 'Déposer' }));
+        const deposit = await screen.findByRole('dialog', { name: 'Déposer un document' });
+
+        await user.click(within(deposit).getByRole('button', { name: 'Ajouter un type de document' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Nouveau type de document' });
+        await user.type(await within(dialog).findByRole('textbox'), 'Avoir fournisseur');
+        // Catégorie et rubrique proposées à partir du dossier ouvert et du type choisi.
+        expect(within(dialog).getByRole('combobox', { name: 'Catégorie' })).toHaveValue('7');
+        expect(within(dialog).getByRole('combobox', { name: 'Rangé dans' })).toHaveValue('ex/pc/ach');
+        await user.click(within(dialog).getByRole('button', { name: 'Ajouter le type' }));
+
+        await waitFor(() => expect(createDocumentType).toHaveBeenCalledWith({ document_category_id: 7, name: 'Avoir fournisseur', target: 'ex/pc/ach', requires_validation: false }));
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nouveau type de document' })).not.toBeInTheDocument());
+        expect(within(deposit).getByRole('option', { name: 'Avoir fournisseur' })).toBeInTheDocument();
+        expect(within(deposit).getByDisplayValue('Avoir fournisseur')).toBeInTheDocument();
+    }, 30000);
+
+    it("n'affiche pas le bouton « + » sans le droit de gérer les types", async () => {
+        const user = userEvent.setup();
+        renderApp(PATH);
+
+        const tree = await screen.findByRole('tree', { name: 'Arborescence' }, LAZY);
+        await user.click(within(tree).getByRole('button', { name: '01 Achats' }));
+        await user.click(await screen.findByRole('button', { name: 'Déposer' }));
+        const deposit = await screen.findByRole('dialog', { name: 'Déposer un document' });
+
+        expect(within(deposit).queryByRole('button', { name: 'Ajouter un type de document' })).not.toBeInTheDocument();
     }, 30000);
 });

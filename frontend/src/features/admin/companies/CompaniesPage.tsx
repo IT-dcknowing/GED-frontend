@@ -73,7 +73,7 @@ export function CompaniesPage() {
                 <div>
                     <h1 className="text-[21px] font-extrabold tracking-[-0.2px]">Compagnies</h1>
                     <p className="mt-[3px] max-w-[680px] text-[13px] text-ink-2">
-                        Chaque compagnie dispose de ses propres comptes, départements, clients et documents, isolés des autres compagnies.
+                        Une compagnie est une organisation qui utilise la plateforme GED : un cabinet ou une entreprise. Elle dispose de ses propres comptes, départements ou services, paramètres et documents, isolés des autres compagnies. Les clients, eux, sont créés par chaque cabinet dans son module Clients.
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

@@ -51,7 +51,7 @@ export function ClientsPage() {
                 <div>
                     <h1 className="text-[21px] font-extrabold tracking-[-0.2px]">Clients</h1>
                     <p className="mt-[3px] max-w-[680px] text-[13px] text-ink-2">
-                        Un seul dossier principal par client (RG-03), partagé entre les départements autorisés (RG-07).
+                        Un client est une société ou une personne dont votre cabinet tient les dossiers. Il n'a pas de compte de connexion : il dispose d'un dossier unique (dossier permanent et exercices annuels), partagé entre les départements autorisés.
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

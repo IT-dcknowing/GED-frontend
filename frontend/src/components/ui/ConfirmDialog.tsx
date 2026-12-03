@@ -10,6 +10,8 @@ type ConfirmDialogProps = {
     subtitle?: string;
     children: ReactNode;
     confirmLabel: string;
+    /** Libellé du bouton de refus (par défaut « Annuler »). */
+    cancelLabel?: string;
     danger?: boolean;
     loading?: boolean;
     onConfirm: () => void;
@@ -17,7 +19,7 @@ type ConfirmDialogProps = {
 };
 
 /** Demande de confirmation avant une action importante (maquette : confirmDialog). */
-export function ConfirmDialog({ open, title, subtitle, children, confirmLabel, danger = false, loading = false, onConfirm, onCancel }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, title, subtitle, children, confirmLabel, cancelLabel = 'Annuler', danger = false, loading = false, onConfirm, onCancel }: ConfirmDialogProps) {
     return (
         <Modal
             open={open}
@@ -29,7 +31,7 @@ export function ConfirmDialog({ open, title, subtitle, children, confirmLabel, d
             footer={
                 <>
                     <Button variant="secondary" onClick={onCancel} disabled={loading}>
-                        Annuler
+                        {cancelLabel}
                     </Button>
                     <Button
                         variant={danger ? 'danger' : 'primary'}

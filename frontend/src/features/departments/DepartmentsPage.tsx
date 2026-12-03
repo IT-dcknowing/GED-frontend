@@ -64,7 +64,7 @@ export function DepartmentsPage() {
                 <div>
                     <h1 className="text-[21px] font-extrabold tracking-[-0.2px]">Départements</h1>
                     <p className="mt-[3px] max-w-[640px] text-[13px] text-ink-2">
-                        Départements du cabinet, leur responsable et leurs collaborateurs (RG-01).
+                        Départements du cabinet, leur responsable et leurs collaborateurs.
                     </p>
                 </div>
                 {canManage && (

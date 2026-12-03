@@ -63,7 +63,7 @@ export function ValidationsPage() {
                         ) : (
                             <>
                                 <strong className="font-semibold text-ebene">Suivi de vos dépôts.</strong> Vous n'avez pas le droit de valider : cette vue vous permet de suivre vos soumissions, de
-                                soumettre vos brouillons et de corriger un document rejeté (RG-10).
+                                soumettre vos brouillons et de corriger un document rejeté.
                             </>
                         )}
                     </span>
@@ -117,7 +117,7 @@ export function ValidationsPage() {
                         <span className="mb-2 flex size-16 items-center justify-center rounded-[18px] border border-dashed border-contour bg-linear-135 from-sable to-naturel text-or">
                             <Inbox aria-hidden="true" className="size-7" />
                         </span>
-                        <h2 className="text-[15px] font-bold">{current === 'rejete' ? 'Aucun document rejeté' : 'File vide'}</h2>
+                        <h2 className="text-[15px] font-bold">{current === 'rejete' ? 'Aucun document rejeté' : 'Aucun document à afficher'}</h2>
                         <p className="max-w-[440px] text-[12.5px] text-ink-2">
                             {validator
                                 ? 'Aucun document dans cet état dans votre périmètre.'

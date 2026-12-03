@@ -96,7 +96,7 @@ export function ArchivesPage() {
                 <span>
                     <strong className="font-semibold text-ebene">L'archivage n'est jamais automatique.</strong> Il ne se déclenche qu'après une proposition puis une confirmation
                     explicite par un autre utilisateur autorisé. Un exercice qui contient des documents non finalisés ne peut pas être proposé. Après confirmation, le
-                    dossier reste en lecture seule (RG-11).
+                    dossier reste en lecture seule.
                 </span>
             </div>
 

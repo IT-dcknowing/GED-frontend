@@ -288,12 +288,22 @@ describe('AUTH-05 modification du mot de passe et session', () => {
         expect(screen.getByLabelText('Mot de passe actuel')).toHaveAttribute('aria-invalid', 'true');
     });
 
-    it('déconnecte depuis le menu du profil', async () => {
+    it('déconnecte depuis le menu du profil après confirmation', async () => {
         vi.mocked(logout).mockResolvedValue();
         const { router } = renderApp('/');
 
+        // « Non » : la fenêtre se ferme, la session reste ouverte.
         await userEvent.click(await screen.findByRole('button', { name: 'Menu du profil de Utilisateur Test' }));
         await userEvent.click(screen.getByRole('menuitem', { name: 'Se déconnecter' }));
+        expect(await screen.findByText('Voulez-vous vraiment vous déconnecter ?')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Non' }));
+        expect(screen.queryByText('Voulez-vous vraiment vous déconnecter ?')).not.toBeInTheDocument();
+        expect(logout).not.toHaveBeenCalled();
+
+        // « Oui » : déconnexion.
+        await userEvent.click(screen.getByRole('button', { name: 'Menu du profil de Utilisateur Test' }));
+        await userEvent.click(screen.getByRole('menuitem', { name: 'Se déconnecter' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Oui' }));
 
         await waitFor(() => expect(router.state.location.pathname).toBe('/connexion'));
         expect(logout).toHaveBeenCalledOnce();

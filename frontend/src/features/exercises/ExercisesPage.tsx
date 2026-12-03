@@ -74,7 +74,7 @@ export function ExercisesPage() {
                 <div>
                     <h1 className="text-[21px] font-extrabold tracking-[-0.2px]">Exercices annuels</h1>
                     <p className="mt-[3px] max-w-[680px] text-[13px] text-ink-2">
-                        Un dossier annuel par exercice (RG-06), avec ses 7 rubriques métier : 1_Pieces à 7_Courriers_Honoraires.
+                        Un dossier annuel par exercice, avec ses 7 rubriques métier : 1_Pieces à 7_Courriers_Honoraires.
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -183,7 +183,7 @@ export function ExercisesPage() {
             <div className="mt-3.5 flex gap-2 rounded-xl border border-contour/60 bg-sable px-3.5 py-2.5 text-[12.5px] text-[#6e5610]">
                 <Archive aria-hidden="true" className="mt-px size-4 shrink-0" />
                 <span>
-                    <strong className="font-semibold">Clôture et archivage (RG-11) :</strong> un exercice se clôture à partir du 1er janvier
+                    <strong className="font-semibold">Clôture et archivage :</strong> un exercice se clôture à partir du 1er janvier
                     de l’année suivante ; son dossier passe alors en lecture seule. L’archivage, proposé puis confirmé manuellement,
                     sera disponible avec le module Archives.
                 </span>

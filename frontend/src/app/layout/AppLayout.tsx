@@ -21,12 +21,13 @@ import {
     X,
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ComponentType } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
 import type { CurrentUser } from '@/api/auth';
 import { canViewDepartments } from '@/api/departments';
 import { BrandMark, brandInitials } from '@/components/ui/BrandMark';
-import { hasOrganizationModule, hasPermission, isEnterprise, useCurrentUser, useLogout } from '@/features/auth/useAuth';
+import { useLogoutConfirm } from '@/features/auth/LogoutConfirm';
+import { hasOrganizationModule, hasPermission, isEnterprise, useCurrentUser } from '@/features/auth/useAuth';
 import { useArchivesSummary } from '@/features/archives/useArchives';
 import { GlobalSearch } from '@/features/header/GlobalSearch';
 import { NotificationBell } from '@/features/header/NotificationBell';
@@ -187,8 +188,7 @@ type SidebarProps = { className?: string; onClose?: () => void; collapsed?: bool
 
 function Sidebar({ className = '', onClose, collapsed = false, onToggleCollapsed }: SidebarProps) {
     const { data: user } = useCurrentUser();
-    const logoutMutation = useLogout();
-    const navigate = useNavigate();
+    const logout = useLogoutConfirm();
     const summary = useValidationSummary(Boolean(user?.company) && (hasPermission(user, 'documents.validate') || hasPermission(user, 'documents.submit')));
     const archivesSummary = useArchivesSummary(canSeeArchives(user) && hasPermission(user, 'archives.confirm'));
     const badgeCounts = { validations: summary.data?.count ?? 0, archives: archivesSummary.data?.count ?? 0 };
@@ -287,8 +287,8 @@ function Sidebar({ className = '', onClose, collapsed = false, onToggleCollapsed
                         type="button"
                         title="Se déconnecter"
                         aria-label="Se déconnecter"
-                        disabled={logoutMutation.isPending}
-                        onClick={() => logoutMutation.mutate(undefined, { onSettled: () => navigate('/connexion', { replace: true }) })}
+                        disabled={logout.pending}
+                        onClick={logout.request}
                         className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-contour/20 text-contour/80 hover:bg-contour/10 hover:text-or-clair"
                     >
                         <LogOut aria-hidden="true" className="size-[15px]" />
@@ -306,6 +306,7 @@ function Sidebar({ className = '', onClose, collapsed = false, onToggleCollapsed
                     )}
                 </div>
             )}
+            {logout.dialog}
         </aside>
     );
 }
@@ -379,8 +380,7 @@ function initials(name: string): string {
 /** Bloc du profil (maquette : .user-chip) avec son menu : mot de passe et déconnexion. */
 function UserMenu() {
     const { data: user } = useCurrentUser();
-    const logoutMutation = useLogout();
-    const navigate = useNavigate();
+    const logout = useLogoutConfirm();
     const location = useLocation();
     const [open, setOpen] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -407,9 +407,8 @@ function UserMenu() {
     if (!user) return null;
 
     const onLogout = () => {
-        logoutMutation.mutate(undefined, {
-            onSettled: () => navigate('/connexion', { replace: true }),
-        });
+        setOpen(false);
+        logout.request();
     };
 
     const itemClass =
@@ -461,15 +460,16 @@ function UserMenu() {
                             type="button"
                             role="menuitem"
                             onClick={onLogout}
-                            disabled={logoutMutation.isPending}
+                            disabled={logout.pending}
                             className={itemClass}
                         >
                             <LogOut aria-hidden="true" className="size-4 text-or-brun" />
-                            {logoutMutation.isPending ? 'Déconnexion en cours' : 'Se déconnecter'}
+                            {logout.pending ? 'Déconnexion en cours' : 'Se déconnecter'}
                         </button>
                     </div>
                 </div>
             )}
+            {logout.dialog}
         </div>
     );
 }

@@ -156,10 +156,10 @@ export function ArchiveCard({ data }: { data: SettingsOverview }) {
                     ))}
                 </Select>
             </SettingRow>
-            <SettingRow title="Confirmation manuelle par un autre compte" hint="L'archivage n'est jamais automatique (RG-11, A1)">
+            <SettingRow title="Confirmation manuelle par un autre compte" hint="L'archivage n'est jamais automatique">
                 <LockedNote />
             </SettingRow>
-            <SettingRow title="Motif obligatoire pour la réouverture" hint="Réouverture exceptionnelle journalisée (RG-12)">
+            <SettingRow title="Motif obligatoire pour la réouverture" hint="Réouverture exceptionnelle journalisée">
                 <LockedNote />
             </SettingRow>
             <p className="mt-2 text-[11.5px] text-ink-3">Les règles de conservation, d'hébergement et de destruction restent à valider par le cabinet (X6).</p>

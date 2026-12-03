@@ -165,7 +165,7 @@ export function ClientFormDialog({ client, departments, onClose, onSaved }: Clie
 
                 <FormAlert tone="info">
                     {editing
-                        ? "Le code du client n'est pas modifiable. Les départements associés partagent le même dossier (RG-07)."
+                        ? "Le code du client n'est pas modifiable. Les départements associés partagent le même dossier."
                         : 'Le code sera généré par le serveur (CLI-0001), avec le dossier documentaire du client et l’exercice de l’année en cours.'}
                 </FormAlert>
 
@@ -271,7 +271,7 @@ export function ClientFormDialog({ client, departments, onClose, onSaved }: Clie
                         Départements associés (facultatif)
                     </legend>
                     <p id="client-departments-aide" className="mb-2 text-[11.5px] text-ink-3">
-                        Le même dossier est partagé entre les départements cochés (RG-07). Sans département, le client est suivi par les comptes qui voient toute l’organisation.
+                        Le même dossier est partagé entre les départements cochés. Sans département, le client est suivi par les comptes qui voient toute l’organisation.
                     </p>
                     {options.length === 0 ? (
                         <p className="text-[12.5px] text-ink-2">

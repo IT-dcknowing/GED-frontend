@@ -37,7 +37,7 @@ export function PermanentFoldersPage() {
                 <div>
                     <h1 className="text-[21px] font-extrabold tracking-[-0.2px]">Dossiers permanents</h1>
                     <p className="mt-[3px] max-w-[720px] text-[13px] text-ink-2">
-                        Informations stables du client (RG-05) : le dossier 00_PERMANENT évolue rarement et est mis à jour, jamais recréé chaque année.
+                        Informations stables du client : le dossier 00_PERMANENT évolue rarement et est mis à jour, jamais recréé chaque année.
                     </p>
                 </div>
                 {meta && <Badge tone="sable">{`${meta.total} client${meta.total > 1 ? 's' : ''}`}</Badge>}

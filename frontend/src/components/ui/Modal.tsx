@@ -26,6 +26,9 @@ const ICON_TONES: Record<Tone, string> = {
     danger: 'bg-danger text-white',
 };
 
+/** Fenêtres ouvertes, la dernière au premier plan : seule celle-ci réagit au clavier (Échap, Tab). */
+const openStack: symbol[] = [];
+
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
@@ -42,12 +45,16 @@ export function Modal({ open, onClose, title, subtitle, icon: Icon, tone = 'dark
     useEffect(() => {
         if (!open) return;
 
+        const token = Symbol('modal');
+        openStack.push(token);
         const previouslyFocused = document.activeElement as HTMLElement | null;
         const panel = panelRef.current;
         const first = panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel?.querySelector<HTMLElement>(FOCUSABLE);
         first?.focus();
 
         const onKey = (event: KeyboardEvent) => {
+            // Fenêtre recouverte par une autre (par exemple « Nouveau type » au-dessus du dépôt).
+            if (openStack[openStack.length - 1] !== token) return;
             if (event.key === 'Escape') {
                 event.stopPropagation();
                 onCloseRef.current();
@@ -73,6 +80,7 @@ export function Modal({ open, onClose, title, subtitle, icon: Icon, tone = 'dark
 
         return () => {
             document.removeEventListener('keydown', onKey);
+            openStack.splice(openStack.indexOf(token), 1);
             document.body.style.overflow = previousOverflow;
             previouslyFocused?.focus?.();
         };
