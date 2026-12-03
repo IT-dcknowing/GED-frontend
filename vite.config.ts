@@ -9,7 +9,7 @@ import { defineConfig, loadEnv } from 'vite';
 // le navigateur ne voit qu'une seule origine (localhost:5173), donc pas de CORS
 // et le cookie de session Sanctum fonctionne normalement.
 //
-// Cible réglable par VITE_BACKEND_URL (variable d'environnement ou fichier frontend/.env.local,
+// Cible réglable par VITE_BACKEND_URL (variable d'environnement ou fichier .env.local,
 // ignoré par Git), par exemple http://GED-DC-KNOWING.test (Apache de Laragon, plusieurs requêtes
 // traitées en parallèle, plus rapide que « php artisan serve »). Par défaut : php artisan serve.
 export default defineConfig(({ mode }) => {

@@ -2,17 +2,25 @@
 
 Application React (TypeScript) de la GED. Elle ne communique avec Laravel que par l'API REST `/api/v1`.
 
+## Dépôts
+
+Ce dépôt ne contient que l'interface. L'API Laravel est dans un dépôt séparé
+(`https://github.com/IT-dcknowing/ged-backend-`, poste : `C:\laragon\www\GED-backend`).
+
 ## Lancer en développement
 
-Deux serveurs, dans deux terminaux :
+Première fois : `npm install` à la racine de ce dépôt.
 
 ```powershell
-# 1. Backend Laravel (à la racine du projet)
-php artisan serve --host=127.0.0.1 --port=8004
+# 1. Backend : Laragon démarré (Apache sert http://GED-backend.test),
+#    ou dans C:\laragon\www\GED-backend : php artisan serve --host=127.0.0.1 --port=8004
 
-# 2. Frontend (dans ce dossier)
+# 2. Frontend, à la racine de ce dépôt
 npm run dev
 ```
+
+Cible de l'API : fichier `.env.local` (ignoré par Git), par exemple
+`VITE_BACKEND_URL=http://GED-backend.test`. Sans ce fichier : `http://localhost:8004`.
 
 Ouvrir **http://localhost:5173**. Vite transmet `/api` et `/sanctum` au backend (port 8004) : le navigateur ne voit qu'une seule origine, sans configuration CORS, et le cookie de session Sanctum fonctionne. Les domaines autorisés sont déclarés dans `SANCTUM_STATEFUL_DOMAINS` du `.env` Laravel.
 
