@@ -82,6 +82,12 @@ export function apiErrorMessage(error: unknown): string {
         return 'Votre session a expiré. Réessayez.';
     }
 
+    // Configuration du serveur incomplète (503) : le serveur donne une raison lisible, à transmettre
+    // à l'administrateur plutôt qu'un message générique.
+    if (status >= 500 && data?.code === 'SERVER_CONFIGURATION' && data.message) {
+        return data.message;
+    }
+
     if (status >= 500) {
         return 'Le serveur a rencontré une erreur. Réessayez dans quelques instants.';
     }

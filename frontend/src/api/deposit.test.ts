@@ -63,4 +63,18 @@ describe('dépôt de nombreux fichiers (02/12/2026)', () => {
 
         expect(apiErrorMessage(error)).toBe('Le serveur a renvoyé une réponse inattendue (code 400). Réessayez ; si l’erreur persiste, prévenez l’administrateur.');
     });
+
+    it('affiche la raison donnée par le serveur quand sa configuration est incomplète (503)', () => {
+        const headers = new AxiosHeaders();
+        const message = "Opération impossible : le chiffrement des documents n'est pas configuré sur le serveur. Prévenez l'administrateur de la plateforme.";
+        const error = new AxiosError('503', 'ERR_BAD_RESPONSE', { headers }, null, {
+            status: 503,
+            statusText: 'Service Unavailable',
+            headers: {},
+            config: { headers },
+            data: { message, code: 'SERVER_CONFIGURATION' },
+        });
+
+        expect(apiErrorMessage(error)).toBe(message);
+    });
 });
