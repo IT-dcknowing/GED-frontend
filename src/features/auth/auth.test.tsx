@@ -183,7 +183,7 @@ describe('première connexion', () => {
         await fill('Confirmation du nouveau mot de passe', 'abc');
         await userEvent.click(screen.getByRole('button', { name: 'Enregistrer et accéder à la GED' }));
 
-        expect(await screen.findByText('Le mot de passe doit contenir au moins 10 caractères.')).toBeInTheDocument();
+        expect(await screen.findByText('Le mot de passe doit contenir au moins 8 caractères.')).toBeInTheDocument();
         expect(changePassword).not.toHaveBeenCalled();
     });
 });

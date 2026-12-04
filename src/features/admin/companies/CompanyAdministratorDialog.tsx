@@ -13,8 +13,8 @@ import { Modal } from '@/components/ui/Modal';
 import { useCreateCompanyAdministrator } from '@/features/admin/companies/useCompaniesModule';
 import { applyServerErrors } from '@/lib/serverErrors';
 
-/** Même politique que le serveur (StrongPassword) : 10 à 64 caractères, majuscule, minuscule et chiffre. */
-const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{10,64}$/;
+/** Même politique que le serveur (StrongPassword) : 8 à 64 caractères, majuscule, minuscule et chiffre. */
+const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,64}$/;
 
 const schema = z
     .object({
@@ -31,7 +31,7 @@ const schema = z
             ctx.addIssue({
                 code: 'custom',
                 path: ['password'],
-                message: 'Au moins 10 caractères, avec une majuscule, une minuscule et un chiffre.',
+                message: 'Au moins 8 caractères, avec une majuscule, une minuscule et un chiffre.',
             });
         } else if (values.password !== values.password_confirmation) {
             ctx.addIssue({ code: 'custom', path: ['password_confirmation'], message: 'Les deux mots de passe ne sont pas identiques.' });

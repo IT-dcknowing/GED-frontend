@@ -384,15 +384,18 @@ describe('groupes d’utilisateurs (étape D)', () => {
 
         await user.click(await screen.findByRole('tab', { name: /Groupes d'utilisateurs/ }));
         const list = await screen.findByRole('region', { name: "Groupes d'accès" });
-        await user.click(within(list).getByRole('button', { name: 'auditeur' }));
+        await user.click(within(list).getByRole('button', { name: 'Auditeur / Lecteur' }));
 
         const sheet = screen.getByRole('region', { name: 'Fiche du groupe' });
-        expect(within(sheet).getByRole('heading', { name: 'Groupe auditeur (Auditeur / Lecteur)' })).toBeInTheDocument();
+        expect(within(sheet).getByRole('heading', { name: 'Groupe Auditeur / Lecteur' })).toBeInTheDocument();
         const download = within(sheet).getByRole('checkbox', { name: /Télécharger des documents/ });
         expect(download).toBeChecked();
         expect(download).toBeDisabled();
         expect(within(sheet).getByRole('checkbox', { name: /Gérer les comptes utilisateurs/ })).not.toBeChecked();
-        expect(await within(sheet).findByText('Awa Koné')).toBeInTheDocument();
+        // Ni section « Membres », ni identifiant technique des permissions (04/12/2026).
+        expect(within(sheet).queryByText(/Membres/)).not.toBeInTheDocument();
+        expect(within(sheet).queryByText('documents.download')).not.toBeInTheDocument();
+        expect(within(list).queryByText('auditeur')).not.toBeInTheDocument();
         expect(within(sheet).queryByRole('button', { name: 'Enregistrer' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Nouveau groupe' })).not.toBeInTheDocument();
     });
@@ -404,7 +407,7 @@ describe('groupes d’utilisateurs (étape D)', () => {
         renderApp(PATH);
 
         await user.click(await screen.findByRole('tab', { name: /Groupes d'utilisateurs/ }));
-        await user.click(within(await screen.findByRole('region', { name: "Groupes d'accès" })).getByRole('button', { name: 'auditeur' }));
+        await user.click(within(await screen.findByRole('region', { name: "Groupes d'accès" })).getByRole('button', { name: 'Auditeur / Lecteur' }));
         const sheet = screen.getByRole('region', { name: 'Fiche du groupe' });
         await user.click(within(sheet).getByRole('checkbox', { name: /Gérer les comptes utilisateurs/ }));
         await user.click(within(sheet).getByRole('button', { name: 'Enregistrer' }));
@@ -426,7 +429,7 @@ describe('groupes d’utilisateurs (étape D)', () => {
         renderApp(PATH);
 
         await user.click(await screen.findByRole('tab', { name: /Groupes d'utilisateurs/ }));
-        await user.click(within(await screen.findByRole('region', { name: "Groupes d'accès" })).getByRole('button', { name: 'auditeur' }));
+        await user.click(within(await screen.findByRole('region', { name: "Groupes d'accès" })).getByRole('button', { name: 'Auditeur / Lecteur' }));
         const sheet = screen.getByRole('region', { name: 'Fiche du groupe' });
         expect(within(sheet).getByText('Aucune modification en cours.')).toBeInTheDocument();
         await user.click(within(sheet).getByRole('checkbox', { name: /Gérer les comptes utilisateurs/ }));
@@ -438,7 +441,7 @@ describe('groupes d’utilisateurs (étape D)', () => {
         expect(alert.compareDocumentPosition(within(sheet).getByRole('button', { name: 'Enregistrer' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it('ne fait pas saisir le code d’un nouveau groupe : il est généré', async () => {
+    it('ne montre ni ne fait saisir de code technique pour un nouveau groupe', async () => {
         vi.mocked(listRoles).mockResolvedValue({ ...CATALOG, canManage: true });
         const user = userEvent.setup();
         renderApp(PATH);
@@ -446,9 +449,9 @@ describe('groupes d’utilisateurs (étape D)', () => {
         await user.click(await screen.findByRole('tab', { name: /Groupes d'utilisateurs/ }));
         await user.click(await screen.findByRole('button', { name: 'Nouveau groupe' }));
         const sheet = within(screen.getByRole('region', { name: 'Fiche du groupe' }));
-        expect(sheet.getByPlaceholderText('Attribué automatiquement')).toBeDisabled();
-        await user.type(sheet.getByRole('textbox', { name: 'Description' }), 'Assistant comptable');
-        expect(sheet.getByText(/ASS-01, ou le numéro suivant/)).toBeInTheDocument();
+        expect(sheet.queryByText('Code')).not.toBeInTheDocument();
+        await user.type(sheet.getByRole('textbox', { name: 'Nom du groupe' }), 'Assistant comptable');
+        expect(sheet.getByRole('textbox', { name: 'Nom du groupe' })).toHaveValue('Assistant comptable');
     });
 
     it('supprime un groupe sans membre après confirmation, jamais un rôle système', async () => {
@@ -461,10 +464,10 @@ describe('groupes d’utilisateurs (étape D)', () => {
 
         await user.click(await screen.findByRole('tab', { name: /Groupes d'utilisateurs/ }));
         const list = await screen.findByRole('region', { name: "Groupes d'accès" });
-        await user.click(within(list).getByRole('button', { name: 'auditeur' }));
+        await user.click(within(list).getByRole('button', { name: 'Auditeur / Lecteur' }));
         expect(within(screen.getByRole('region', { name: 'Fiche du groupe' })).queryByRole('button', { name: 'Supprimer le groupe' })).not.toBeInTheDocument();
 
-        await user.click(within(list).getByRole('button', { name: 'assistant_compta' }));
+        await user.click(within(list).getByRole('button', { name: 'Assistant comptable' }));
         const sheet = screen.getByRole('region', { name: 'Fiche du groupe' });
         await user.click(await within(sheet).findByRole('button', { name: 'Supprimer le groupe' }));
         const dialog = await screen.findByRole('dialog', { name: 'Supprimer ce groupe ?' });
@@ -483,7 +486,7 @@ describe('groupes d’utilisateurs (étape D)', () => {
         renderApp(PATH);
 
         await user.click(await screen.findByRole('tab', { name: /Groupes d'utilisateurs/ }));
-        await user.click(within(await screen.findByRole('region', { name: "Groupes d'accès" })).getByRole('button', { name: 'assistant_compta' }));
+        await user.click(within(await screen.findByRole('region', { name: "Groupes d'accès" })).getByRole('button', { name: 'Assistant comptable' }));
         const sheet = screen.getByRole('region', { name: 'Fiche du groupe' });
         await user.click(await within(sheet).findByRole('button', { name: 'Supprimer le groupe' }));
         const dialog = await screen.findByRole('dialog', { name: 'Supprimer ce groupe ?' });
@@ -506,10 +509,10 @@ describe('groupes d’utilisateurs (étape D)', () => {
         renderApp(PATH);
 
         await user.click(await screen.findByRole('tab', { name: /Groupes d'utilisateurs/ }));
-        await user.click(within(await screen.findByRole('region', { name: "Groupes d'accès" })).getByRole('button', { name: 'auditeur' }));
+        await user.click(within(await screen.findByRole('region', { name: "Groupes d'accès" })).getByRole('button', { name: 'Auditeur / Lecteur' }));
         const sheet = screen.getByRole('region', { name: 'Fiche du groupe' });
         expect(within(sheet).getByText(/s’appliquent à votre organisation uniquement/)).toBeInTheDocument();
-        expect(within(sheet).getByRole('textbox', { name: 'Description' })).toBeDisabled();
+        expect(within(sheet).getByRole('textbox', { name: 'Nom du groupe' })).toBeDisabled();
         expect(screen.queryByRole('button', { name: 'Nouveau groupe' })).not.toBeInTheDocument();
         expect(within(sheet).queryByRole('button', { name: 'Supprimer le groupe' })).not.toBeInTheDocument();
 
@@ -528,7 +531,7 @@ describe('groupes d’utilisateurs (étape D)', () => {
         renderApp(PATH);
 
         await user.click(await screen.findByRole('tab', { name: /Groupes d'utilisateurs/ }));
-        await user.click(within(await screen.findByRole('region', { name: "Groupes d'accès" })).getByRole('button', { name: 'auditeur' }));
+        await user.click(within(await screen.findByRole('region', { name: "Groupes d'accès" })).getByRole('button', { name: 'Auditeur / Lecteur' }));
         const sheet = screen.getByRole('region', { name: 'Fiche du groupe' });
         expect(within(sheet).getByText('Adapté à votre organisation')).toBeInTheDocument();
         await user.click(within(sheet).getByRole('button', { name: 'Revenir aux droits par défaut' }));

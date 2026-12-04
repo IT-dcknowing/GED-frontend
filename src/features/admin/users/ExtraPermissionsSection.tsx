@@ -74,7 +74,6 @@ export function ExtraPermissionsSection({ user, editable }: { user: AdminUser; e
                                             />
                                             <span className="min-w-0">
                                                 <span className={`block text-[12.5px] ${inherited ? 'text-ink-3' : 'text-ink'}`}>{p.label}</span>
-                                                <span className="block font-mono text-[10.5px] text-ink-3">{p.key}</span>
                                             </span>
                                         </label>
                                     );

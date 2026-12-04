@@ -93,7 +93,7 @@ export function DepositCard({ data }: { data: SettingsOverview }) {
     return (
         <SettingsCard icon={Upload} title="Paramètres de dépôt" readOnly={!editable}>
             {save.isError && <FormAlert tone="error">{apiErrorMessage(save.error)}</FormAlert>}
-            <SettingRow title="Taille maximale par fichier" hint={`Plafond fixé à ${data.deposit.max_cap_mb} Mo (Q-04)`}>
+            <SettingRow title="Taille maximale par fichier" hint={`Plafond fixé à ${data.deposit.max_cap_mb} Mo`}>
                 <Select aria-label="Taille maximale par fichier" className="w-28" value={String(maxMb)} disabled={!editable} onChange={(e) => setMaxMb(Number(e.target.value))}>
                     {MAX_MB_CHOICES.map((mb) => (
                         <option key={mb} value={mb}>
@@ -106,7 +106,7 @@ export function DepositCard({ data }: { data: SettingsOverview }) {
                 <Switch label="Dépôt multiple" checked={multiple} disabled={!editable} onChange={setMultiple} />
             </SettingRow>
             <SettingRow title="Formats autorisés" hint="Contrôle du contenu réel du fichier, pas seulement de l'extension">
-                <LockedNote>Liste fixée (Q-04)</LockedNote>
+                <LockedNote />
             </SettingRow>
             <div className="mb-2 flex flex-wrap gap-1.5">
                 {data.deposit.allowed.map((ext) => (
@@ -162,7 +162,6 @@ export function ArchiveCard({ data }: { data: SettingsOverview }) {
             <SettingRow title="Motif obligatoire pour la réouverture" hint="Réouverture exceptionnelle journalisée">
                 <LockedNote />
             </SettingRow>
-            <p className="mt-2 text-[11.5px] text-ink-3">Les règles de conservation, d'hébergement et de destruction restent à valider par le cabinet (X6).</p>
             {editable && (
                 <div className="mt-3 flex justify-end">
                     <Button onClick={() => save.mutate({ 'archive.delay_years': delay })} disabled={delay === data.settings['archive.delay_years']} loading={save.isPending}>
@@ -340,7 +339,7 @@ export function CategoriesCard({ data }: { data: SettingsOverview }) {
                     </li>
                 ))}
             </ul>
-            <p className="mt-2 text-[11.5px] text-ink-3">Les catégories suivent les rubriques de l'arborescence (X1) : elles se renomment mais ne s'ajoutent ni ne se retirent.</p>
+            <p className="mt-2 text-[11.5px] text-ink-3">Les catégories suivent les rubriques de l'arborescence : elles se renomment mais ne s'ajoutent ni ne se retirent.</p>
         </SettingsCard>
     );
 }

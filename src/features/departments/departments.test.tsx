@@ -40,9 +40,10 @@ const ADMIN: CurrentUser = {
     id: 1,
     name: 'Admin Principal',
     email: 'admin@exemple.test',
-    role: { key: 'super_admin', label: 'Super Administrateur' },
+    role: { key: 'admin_compagnie', label: 'Administrateur de compagnie' },
     permissions: ['users.manage', 'departments.manage'],
     department: null,
+    company: { id: 1, code: 'DCK', name: 'DC-KNOWING', type: 'cabinet' },
     must_change_password: false,
     last_login_at: null,
 };
@@ -127,7 +128,7 @@ describe('accès au module (D1)', () => {
     }, 15000);
 });
 
-describe('gestion par le Super Administrateur', () => {
+describe("gestion par l'Administrateur de compagnie", () => {
     it('crée un département dont le code est généré à partir du nom', async () => {
         vi.mocked(createDepartment).mockResolvedValue({ ...COMPTA, id: 3, code: 'SOC-01', name: 'Social et Paie' });
         renderApp(PATH);

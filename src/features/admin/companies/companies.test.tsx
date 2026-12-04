@@ -177,7 +177,7 @@ describe('module Compagnies', () => {
         // Politique de mot de passe vérifiée avant l'envoi.
         await userEvent.type(within(dialog).getByLabelText('Mot de passe *'), 'court');
         await userEvent.click(within(dialog).getByRole('button', { name: 'Créer l’administrateur' }));
-        expect(await within(dialog).findByText('Au moins 10 caractères, avec une majuscule, une minuscule et un chiffre.')).toBeInTheDocument();
+        expect(await within(dialog).findByText('Au moins 8 caractères, avec une majuscule, une minuscule et un chiffre.')).toBeInTheDocument();
         expect(createCompanyAdministrator).not.toHaveBeenCalled();
 
         await userEvent.clear(within(dialog).getByLabelText('Mot de passe *'));

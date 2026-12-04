@@ -4,7 +4,7 @@ import { z } from 'zod';
  * Politique de mot de passe (règles C1, C2), identique à App\Rules\StrongPassword côté Laravel.
  * Elle sert à guider la saisie ; le serveur reste seul juge, notamment pour l'historique (C4).
  */
-export const PASSWORD_MIN = 10;
+export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 64;
 
 export type PasswordRule = { id: string; label: string; test: (value: string) => boolean };

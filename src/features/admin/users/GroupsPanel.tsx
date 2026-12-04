@@ -1,4 +1,4 @@
-import { Lock, Plus, Save, ShieldCheck, Trash2, Users } from "lucide-react";
+import { Lock, Plus, Save, ShieldCheck, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { PermissionInfo, RoleInfo, RoleScope } from "@/api/admin";
@@ -13,11 +13,9 @@ import {
     useCustomizeRole,
     useDeleteRole,
     useResetRoleCustomization,
-    useRoleMembers,
     useRoles,
     useUpdateRole,
 } from "@/features/admin/users/useUsersAdmin";
-import { codeHint } from "@/lib/codes";
 import { serverFieldErrors } from "@/lib/serverErrors";
 
 type Draft = {
@@ -49,7 +47,8 @@ function toDraft(role: RoleInfo | null): Draft {
 
 /**
  * Onglet « Groupes d'utilisateurs » (étape D, capture de référence adaptée à la maquette) :
- * liste Code, Description, Membres ; fiche du groupe avec ses droits classés par module.
+ * liste des groupes ; fiche du groupe avec ses droits classés par module. Ni membres, ni
+ * identifiants techniques affichés (04/12/2026) : seulement des intitulés.
  */
 export function GroupsPanel() {
     const toast = useToast();
@@ -92,7 +91,6 @@ export function GroupsPanel() {
         setServerError(null);
     }, [selected, current?.id, rightsSignature, current?.customized]);
 
-    const members = useRoleMembers(current?.id ?? null);
 
     // Permissions proposées : celles de la plateforme ne s'affichent que pour le groupe de la plateforme.
     const grouped = useMemo(() => {
@@ -116,7 +114,7 @@ export function GroupsPanel() {
     const locked = current?.locked ?? false;
     const editable = (canManage || canCustomize) && !locked;
     const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(current));
-    const memberCount = members.data?.length ?? current?.users_count ?? 0;
+    const memberCount = current?.users_count ?? 0;
     const deletable = canManage && current !== null && !current.is_system;
 
     // Refus du serveur : affiché à côté du bouton (le haut de la fiche est souvent hors de l'écran).
@@ -276,16 +274,7 @@ export function GroupsPanel() {
                         <thead>
                             <tr>
                                 <th scope="col" className={headerClass}>
-                                    Code
-                                </th>
-                                <th scope="col" className={headerClass}>
-                                    Description
-                                </th>
-                                <th
-                                    scope="col"
-                                    className={`${headerClass} text-right`}
-                                >
-                                    Membres
+                                    Groupe
                                 </th>
                             </tr>
                         </thead>
@@ -300,19 +289,13 @@ export function GroupsPanel() {
                                     <td className="px-3 py-2.5">
                                         <button
                                             type="button"
-                                            className="font-mono text-[12px] font-bold text-or-brun"
+                                            className="text-left font-semibold text-ebene"
                                             onClick={() =>
                                                 setSelected(role.key)
                                             }
                                         >
-                                            {role.key}
+                                            {role.label}
                                         </button>
-                                    </td>
-                                    <td className="px-3 py-2.5 text-ink">
-                                        {role.label}
-                                    </td>
-                                    <td className="px-3 py-2.5 text-right tabular-nums text-ink-2">
-                                        {role.users_count}
                                     </td>
                                 </tr>
                             ))}
@@ -327,7 +310,7 @@ export function GroupsPanel() {
                         {creating
                             ? "Nouveau groupe"
                             : current
-                              ? `Groupe ${current.key} (${current.label})`
+                              ? `Groupe ${current.label}`
                               : "Groupe"}
                     </h2>
                     {current?.is_system && (
@@ -368,25 +351,7 @@ export function GroupsPanel() {
                     <div className="grid gap-3 sm:grid-cols-2">
                         <label className="block">
                             <span className="mb-[5px] block text-xs font-semibold text-ink-2">
-                                Code
-                            </span>
-                            <input
-                                className={`${inputClass} font-mono`}
-                                value={creating ? "" : draft.key}
-                                disabled
-                                placeholder={creating ? "Attribué automatiquement" : undefined}
-                                aria-invalid={errors.key ? true : undefined}
-                            />
-                            <span className="mt-1 block text-[11.5px] text-ink-3">
-                                {errors.key ??
-                                    (creating
-                                        ? codeHint(draft.label)
-                                        : "Le code ne se modifie pas.")}
-                            </span>
-                        </label>
-                        <label className="block">
-                            <span className="mb-[5px] block text-xs font-semibold text-ink-2">
-                                Description
+                                Nom du groupe
                             </span>
                             <input
                                 className={inputClass}
@@ -501,9 +466,6 @@ export function GroupsPanel() {
                                                     <span className="block text-[13px] text-ink">
                                                         {permission.label}
                                                     </span>
-                                                    <span className="block font-mono text-[10.5px] text-ink-3">
-                                                        {permission.key}
-                                                    </span>
                                                 </span>
                                             </label>
                                         ))}
@@ -512,61 +474,6 @@ export function GroupsPanel() {
                             ))}
                         </div>
                     </div>
-
-                    {!creating && current && (
-                        <div>
-                            <h3 className="mb-2 flex items-center gap-2 text-[13px] font-bold text-ebene">
-                                <Users
-                                    aria-hidden="true"
-                                    className="size-4 text-or-brun"
-                                />{" "}
-                                Membres (
-                                {members.data?.length ?? current.users_count})
-                            </h3>
-                            {members.data && members.data.length === 0 ? (
-                                <p className="text-[12.5px] text-ink-3">
-                                    Aucun compte dans ce groupe.
-                                </p>
-                            ) : (
-                                <ul className="divide-y divide-line-soft rounded-[10px] border border-line-soft">
-                                    {(members.data ?? []).map((member) => (
-                                        <li
-                                            key={member.id}
-                                            className="flex flex-wrap items-center gap-2 px-3 py-2 text-[12.5px]"
-                                        >
-                                            <span className="font-semibold text-ebene">
-                                                {member.name}
-                                            </span>
-                                            <span className="text-ink-3">
-                                                {member.email}
-                                            </span>
-                                            <span className="ml-auto flex gap-1.5">
-                                                {member.company && (
-                                                    <Badge tone="sable">
-                                                        {member.company}
-                                                    </Badge>
-                                                )}
-                                                {member.department && (
-                                                    <Badge tone="grey">
-                                                        {member.department}
-                                                    </Badge>
-                                                )}
-                                                {member.is_active ? (
-                                                    <Badge tone="green">
-                                                        Actif
-                                                    </Badge>
-                                                ) : (
-                                                    <Badge tone="grey">
-                                                        Désactivé
-                                                    </Badge>
-                                                )}
-                                            </span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                        </div>
-                    )}
 
                     {(canManage || canCustomize) && feedback.length > 0 && (
                         <div ref={feedbackRef}>
@@ -720,7 +627,7 @@ export function GroupsPanel() {
                 danger
                 title="Supprimer ce groupe ?"
                 subtitle={
-                    current ? `${current.key} (${current.label})` : undefined
+                    current ? current.label : undefined
                 }
                 confirmLabel="Supprimer"
                 loading={deleteRole.isPending}
@@ -748,7 +655,7 @@ export function GroupsPanel() {
                             <option value="">Choisir un groupe</option>
                             {replacements.map((r) => (
                                 <option key={r.key} value={r.key}>
-                                    {r.label} ({r.key})
+                                    {r.label}
                                 </option>
                             ))}
                         </select>

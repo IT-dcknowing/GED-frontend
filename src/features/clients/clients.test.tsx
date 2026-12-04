@@ -44,9 +44,10 @@ const ADMIN: CurrentUser = {
     id: 1,
     name: 'Admin Principal',
     email: 'admin@exemple.test',
-    role: { key: 'super_admin', label: 'Super Administrateur' },
+    role: { key: 'resp_ged', label: 'Responsable GED' },
     permissions: ['clients.manage', 'users.manage'],
     department: null,
+    company: { id: 1, code: 'DCK', name: 'DC-KNOWING', type: 'cabinet' },
     must_change_password: false,
     last_login_at: null,
 };

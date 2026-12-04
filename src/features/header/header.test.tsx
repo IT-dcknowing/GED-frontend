@@ -88,3 +88,35 @@ describe("En-tête", () => {
         expect(await screen.findByRole('heading', { level: 1, name: 'Explorateur documentaire' }, LAZY)).toBeInTheDocument();
     }, 30000);
 });
+
+describe('en-tête et menu (04/12/2026)', () => {
+    it("affiche le nom de l'organisation, sans le répéter dans le fil d'Ariane", async () => {
+        vi.mocked(fetchCurrentUser).mockResolvedValue({
+            ...USER,
+            company: { id: 1, code: 'ENT', name: 'ENTREPRISE ANGRÉ', short_name: 'Abidjan, Angré 7eme tranche', type: 'entreprise' },
+        });
+        renderApp(PATH);
+
+        const nav = (await screen.findAllByRole('complementary', { name: 'Navigation principale' }, LAZY))[0] as HTMLElement;
+        expect(within(nav).getByText('ENTREPRISE ANGRÉ')).toBeInTheDocument();
+        expect(screen.queryByText('Abidjan, Angré 7eme tranche')).not.toBeInTheDocument();
+        expect(within(screen.getByRole('navigation', { name: "Fil d'Ariane" })).queryByText(/ENTREPRISE ANGRÉ|GED /)).not.toBeInTheDocument();
+    }, 20000);
+
+    it('ne propose au Super Administrateur ni Clients, ni Départements, ni Exercices annuels', async () => {
+        vi.mocked(fetchCurrentUser).mockResolvedValue({
+            ...USER,
+            role: { key: 'super_admin', label: 'Super Administrateur' },
+            permissions: ['companies.manage', 'users.manage', 'roles.manage', 'habilitations.manage', 'journal.view'],
+            company: null,
+        });
+        renderApp(PATH);
+
+        const nav = (await screen.findAllByRole('complementary', { name: 'Navigation principale' }, LAZY))[0] as HTMLElement;
+        expect(within(nav).getByRole('link', { name: /Compagnies/ })).toBeInTheDocument();
+        expect(within(nav).getByRole('link', { name: /Utilisateurs et rôles/ })).toBeInTheDocument();
+        for (const name of [/Clients/, /Départements/, /Exercices annuels/, /Explorateur/, /Validations/, /Paramètres/]) {
+            expect(within(nav).queryByRole('link', { name })).not.toBeInTheDocument();
+        }
+    }, 20000);
+});

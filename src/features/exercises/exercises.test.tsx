@@ -41,6 +41,7 @@ const GED_MANAGER: CurrentUser = {
     role: { key: 'resp_ged', label: 'Responsable GED' },
     permissions: ['clients.manage', 'exercises.create', 'exercises.close'],
     department: null,
+    company: { id: 1, code: 'DCK', name: 'DC-KNOWING', type: 'cabinet' },
     must_change_password: false,
     last_login_at: null,
 };

@@ -6,7 +6,6 @@ import {
     FolderTree,
     Archive,
     ChevronDown,
-    ChevronRight,
     ChevronsLeft,
     ChevronsRight,
     History,
@@ -66,7 +65,7 @@ const NAV_GROUPS: NavGroup[] = [
         label: 'Documents',
         items: [
             { to: '/explorateur', label: 'Explorateur documentaire', icon: FolderTree, visible: (user) => Boolean(user?.company) },
-            { to: '/clients', label: 'Clients', icon: Building2, module: 'clients' },
+            { to: '/clients', label: 'Clients', icon: Building2, module: 'clients', visible: (user) => Boolean(user?.company) },
             { to: '/departements', label: 'Départements', enterpriseLabel: 'Services', icon: Briefcase, visible: canViewDepartments },
             {
                 to: '/dossiers-permanents',
@@ -76,7 +75,7 @@ const NAV_GROUPS: NavGroup[] = [
                 // Comme la maquette : pas pour les profils nominatifs (Stagiaire, Auditeur).
                 visible: (user) => Boolean(user?.company) && user?.role?.scope !== 'nominatif' && !['stagiaire', 'auditeur'].includes(user?.role?.key ?? ''),
             },
-            { to: '/exercices', label: 'Exercices annuels', icon: Layers, module: 'exercises' },
+            { to: '/exercices', label: 'Exercices annuels', icon: Layers, module: 'exercises', visible: (user) => Boolean(user?.company) },
         ],
     },
     {
@@ -202,7 +201,7 @@ function Sidebar({ className = '', onClose, collapsed = false, onToggleCollapsed
                 <BrandMark logoUrl={user?.company?.logo_url ?? null} initials={brandInitials(user?.company?.name ?? PLATFORM_NAME)} />
                 <div className={`min-w-0 flex-1 ${collapsed ? 'hidden' : ''}`}>
                     <p className="truncate font-display text-sm font-extrabold tracking-wide text-[#f6efdd]" title={user?.company?.name}>
-                        {user?.company ? user.company.short_name || user.company.name : user ? `Plateforme ${PLATFORM_NAME}` : PLATFORM_NAME}
+                        {user?.company ? user.company.name : user ? `Plateforme ${PLATFORM_NAME}` : PLATFORM_NAME}
                     </p>
                     <p className="text-[10.5px] tracking-[0.16em] text-contour uppercase">{user?.company?.type === 'entreprise' ? 'GED · Entreprise' : user?.company ? 'GED · Cabinet' : 'Gestion documentaire'}</p>
                 </div>
@@ -311,26 +310,23 @@ function Sidebar({ className = '', onClose, collapsed = false, onToggleCollapsed
     );
 }
 
-/** Fil d'Ariane (maquette : .crumbs) : nom de la GED puis la page courante. */
+/**
+ * Page courante dans l'en-tête. Le nom de l'organisation n'y est plus répété (04/12/2026) : il
+ * figure déjà en haut du menu.
+ */
 function Breadcrumbs() {
     const { data: user } = useCurrentUser();
     const { pathname } = useLocation();
     const current =
         NAV_GROUPS.flatMap((group) => group.items).find((item) => item.to === pathname)?.label ?? EXTRA_CRUMBS[pathname] ?? null;
-    const root = user?.company ? `GED ${user.company.short_name || user.company.name}` : 'Plateforme GED';
+    const label = current && isEnterprise(user) ? (NAV_GROUPS.flatMap((g) => g.items).find((i) => i.to === pathname)?.enterpriseLabel ?? current) : current;
 
     return (
         <nav aria-label="Fil d'Ariane" className="hidden min-w-0 flex-1 items-center gap-1 sm:flex">
-            <Link to="/" className={`rounded-md px-1.5 py-1 text-[13px] whitespace-nowrap hover:bg-sable hover:text-or-brun ${current === null || pathname === '/' ? 'font-semibold text-ebene' : 'text-ink-2'}`}>
-                {root}
-            </Link>
-            {current && pathname !== '/' && (
-                <>
-                    <ChevronRight aria-hidden="true" className="size-3 shrink-0 text-contour" />
-                    <span aria-current="page" className="truncate px-1.5 py-1 text-[13px] font-semibold text-ebene">
-                        {current}
-                    </span>
-                </>
+            {label && (
+                <span aria-current="page" className="truncate px-1.5 py-1 text-[13px] font-semibold text-ebene">
+                    {label}
+                </span>
             )}
         </nav>
     );

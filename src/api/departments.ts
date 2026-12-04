@@ -34,14 +34,15 @@ export type DepartmentUpdatePayload = { name?: string; manager_id?: number | nul
 /** Rôle exigé pour être responsable de département (décision D4). */
 export const DEPARTMENT_MANAGER_ROLE = 'resp_dept';
 
-const CABINET_WIDE_ROLES = ['super_admin', 'directeur', 'resp_ged'];
+const CABINET_WIDE_ROLES = ['directeur', 'resp_ged'];
 
 /**
  * Affichage du menu et de l'écran uniquement : le serveur applique la même règle (D1)
  * et refuse toute requête non autorisée.
  */
 export function canViewDepartments(user: CurrentUser | null | undefined): boolean {
-    if (!user) return false;
+    // Fonction des organisations : jamais pour le Super Administrateur (04/12/2026), refusée aussi par le serveur.
+    if (!user?.company) return false;
     const role = user.role?.key ?? '';
 
     return user.permissions.includes('departments.manage') || CABINET_WIDE_ROLES.includes(role) || role === DEPARTMENT_MANAGER_ROLE;
