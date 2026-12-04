@@ -11,7 +11,7 @@ import { hasPermission, isEnterprise, useCurrentUser } from '@/features/auth/use
 import { FileBadge } from '@/features/explorer/DocumentsTable';
 import { QuickTypeDialog } from '@/features/explorer/QuickTypeDialog';
 import { ancestors, buildIndex, findTarget, flatten } from '@/features/explorer/tree';
-import { useDeposit, useDocumentTypes, useTree } from '@/features/explorer/useExplorer';
+import { useDeposit, useDepositRules, useDocumentTypes, useTree } from '@/features/explorer/useExplorer';
 import { serverFieldErrors } from '@/lib/serverErrors';
 
 export type DepositPreset = { space: Space; clientId: number | null; folderId: number | null; files: File[] };
@@ -57,6 +57,7 @@ export function DepositDialog({
     onDone: (result: { space: Space; clientId: number | null; folderId: number; count: number; firstId: number | null }) => void;
 }) {
     const types = useDocumentTypes();
+    const rules = useDepositRules(preset !== null);
     const deposit = useDeposit();
     const fileInput = useRef<HTMLInputElement>(null);
 
@@ -235,7 +236,7 @@ export function DepositDialog({
             size="lg"
             title="Déposer un document"
             subtitle="Chaque dépôt précise le type de document et sa destination."
-            note={error ? undefined : 'Formats acceptés : PDF, JPG, PNG, TIFF, DOCX, XLSX, DOC, XLS, ODT, ODS, CSV, TXT (500 Mo au plus).'}
+            note={error || !rules.data ? undefined : `Formats acceptés : ${rules.data.formats.map((f) => f.toUpperCase()).join(', ')} (${rules.data.max_mb} Mo au plus).`}
             footer={
                 <>
                     <Button variant="secondary" onClick={onClose} disabled={deposit.isPending}>

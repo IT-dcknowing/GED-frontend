@@ -10,6 +10,7 @@ import {
     fetchTree,
     listDocuments,
     listDocumentTypes,
+    fetchDepositRules,
     listExplorerClients,
     listTrash,
     listVersions,
@@ -48,6 +49,10 @@ export function useTree(space: Space, clientId: number | null) {
 
 export function useDocumentTypes() {
     return useQuery({ queryKey: KEYS.types, queryFn: listDocumentTypes, staleTime: 10 * 60 * 1000 });
+}
+
+export function useDepositRules(enabled: boolean) {
+    return useQuery({ queryKey: [...KEYS.types, 'rules'], queryFn: fetchDepositRules, enabled, staleTime: 60 * 1000 });
 }
 
 export function useFolderDocuments(folderId: number | null) {

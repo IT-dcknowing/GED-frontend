@@ -39,6 +39,7 @@ vi.mock('@/api/explorer', async (importOriginal) => ({
     listExplorerClients: vi.fn(),
     fetchTree: vi.fn(),
     listDocumentTypes: vi.fn(),
+    fetchDepositRules: vi.fn().mockResolvedValue({ formats: ['pdf', 'docx', 'zip'], max_mb: 500 }),
     listDocuments: vi.fn(),
     depositDocuments: vi.fn(),
     deleteDocument: vi.fn(),

@@ -8,6 +8,8 @@ import { api } from '@/api/client';
 export type SettingsValues = {
     'deposit.max_mb': number;
     'deposit.multiple': boolean;
+    /** Extensions autorisées par l'organisation (04/12/2026), choisies dans le catalogue. */
+    'deposit.formats': string[];
     'archive.delay_years': number;
     'notify.deposit': boolean;
     'notify.validation': boolean;
@@ -28,6 +30,9 @@ export type SettingsType = {
     category?: { id: number; code: string; name: string };
 };
 
+/** Format du catalogue : autorisé ou refusé par l'organisation ; « active » : HTML ou SVG, jamais affiché. */
+export type DepositFormat = { ext: string; label: string; allowed: boolean; active: boolean };
+
 export type SettingsOverview = {
     settings: SettingsValues;
     can: { manage: boolean; documentary: boolean };
@@ -35,7 +40,7 @@ export type SettingsOverview = {
     types: SettingsType[];
     targets: { key: string; label: string; space: 'client' | 'cabinet' }[];
     naming: { pattern: string; rules: string };
-    deposit: { max_cap_mb: number; max_files: number; allowed: string[]; refused: string[]; antivirus: string };
+    deposit: { max_cap_mb: number; max_files: number; formats: DepositFormat[]; forbidden: string[]; antivirus: string };
     departments: { id: number; code: string; name: string; manager: string | null; clients: number }[];
     /** Quota de stockage (étape 2, B4) : espace utilisé en clair et quota fixé par la plateforme (null : illimité). */
     storage: { used_bytes: number; quota_bytes: number | null; percent: number | null; alert_percent: number };

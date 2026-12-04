@@ -24,12 +24,15 @@ type Editing = { mode: 'create' } | { mode: 'edit'; type: SettingsType } | null;
 /**
  * Types de documents (S1) : modifier le libellé et la validation, désactiver ou réactiver, créer un
  * type. Jamais de suppression ni de changement de code (le code sert au nommage, T5).
+ * Depuis le 04/12/2026, tous les types de l'organisation sont affichés dans un seul tableau (plus
+ * d'onglets par espace), avec un filtre par catégorie.
  */
 export function TypesCard({ data }: { data: SettingsOverview }) {
     const [editing, setEditing] = useState<Editing>(null);
-    const [space, setSpace] = useState<'client' | 'cabinet'>('client');
+    const [category, setCategory] = useState('');
     const targetLabel = useMemo(() => new Map(data.targets.map((t) => [t.key, t.label])), [data.targets]);
-    const rows = data.types.filter((t) => t.space === space);
+    const rows = category === '' ? data.types : data.types.filter((t) => String(t.category?.id ?? '') === category);
+    const categories = data.categories.filter((c) => data.types.some((t) => t.category?.id === c.id));
     const editable = data.can.documentary;
 
     return (
@@ -49,24 +52,15 @@ export function TypesCard({ data }: { data: SettingsOverview }) {
                 </>
             }
         >
-            <div role="tablist" aria-label="Espace" className="mb-3 flex gap-1">
-                {(
-                    [
-                        ['client', 'Espace Clients'],
-                        ['cabinet', 'Espace Cabinet'],
-                    ] as const
-                ).map(([key, label]) => (
-                    <button
-                        key={key}
-                        type="button"
-                        role="tab"
-                        aria-selected={space === key}
-                        onClick={() => setSpace(key)}
-                        className={`rounded-lg px-3 py-1.5 text-[12.5px] font-semibold ${space === key ? 'bg-ebene text-or-clair' : 'text-ink-3 hover:bg-sable hover:text-ink'}`}
-                    >
-                        {label} ({data.types.filter((t) => t.space === key).length})
-                    </button>
-                ))}
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+                <Select aria-label="Filtrer par catégorie" className="w-full sm:w-72" value={category} onChange={(e) => setCategory(e.target.value)}>
+                    <option value="">Toutes les catégories ({data.types.length})</option>
+                    {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                            {c.name} ({data.types.filter((t) => t.category?.id === c.id).length})
+                        </option>
+                    ))}
+                </Select>
             </div>
             <div className="-mx-4 overflow-x-auto">
                 <table className="w-full border-collapse text-[13px]">
@@ -106,15 +100,22 @@ export function TypesCard({ data }: { data: SettingsOverview }) {
                                 </td>
                             </tr>
                         ))}
+                        {rows.length === 0 && (
+                            <tr>
+                                <td colSpan={7} className="px-3 py-6 text-center text-ink-3">
+                                    Aucun type dans cette catégorie.
+                                </td>
+                            </tr>
+                        )}
                     </tbody>
                 </table>
             </div>
-            <TypeDialog editing={editing} data={data} defaultSpace={space} onClose={() => setEditing(null)} />
+            <TypeDialog editing={editing} data={data} onClose={() => setEditing(null)} />
         </SettingsCard>
     );
 }
 
-function TypeDialog({ editing, data, defaultSpace, onClose }: { editing: Editing; data: SettingsOverview; defaultSpace: 'client' | 'cabinet'; onClose: () => void }) {
+function TypeDialog({ editing, data, onClose }: { editing: Editing; data: SettingsOverview; onClose: () => void }) {
     const client = useQueryClient();
     const toast = useToast();
     const [name, setName] = useState('');
@@ -207,11 +208,12 @@ function TypeDialog({ editing, data, defaultSpace, onClose }: { editing: Editing
                             Rangé dans <b className="text-danger">*</b>
                             <Select aria-label="Rangé dans" className="mt-1" value={target} onChange={(e) => setTarget(e.target.value)}>
                                 <option value="">Choisir la rubrique de rangement</option>
-                                {(['client', 'cabinet'] as const).map((s) => (
-                                    <optgroup key={s} label={s === 'client' ? 'Espace Clients' : 'Espace Cabinet'}>
+                                {(['client', 'cabinet'] as const)
+                                    .filter((s) => targets.some((t) => t.space === s))
+                                    .map((s) => (
+                                    <optgroup key={s} label={s === 'client' ? 'Dossiers des clients' : 'Dossiers internes'}>
                                         {targets
                                             .filter((t) => t.space === s)
-                                            .sort((a, b) => (a.space === defaultSpace ? -1 : 0) - (b.space === defaultSpace ? -1 : 0))
                                             .map((t) => (
                                                 <option key={t.key} value={t.key}>
                                                     {t.label}

@@ -121,6 +121,13 @@ export async function listDocumentTypes(): Promise<DocumentTypeOption[]> {
     return data.data;
 }
 
+/** Formats acceptés par l'organisation et taille maximale (Paramètres), rappelés dans le dépôt. */
+export async function fetchDepositRules(): Promise<{ formats: string[]; max_mb: number }> {
+    const { data } = await api.get<{ formats: string[]; max_mb: number }>('/explorer/types');
+
+    return { formats: data.formats ?? [], max_mb: data.max_mb ?? 500 };
+}
+
 export async function listDocuments(params: { folder_id?: number; space?: Space; client_id?: number | null; q?: string }): Promise<ExplorerDocument[]> {
     const { data } = await api.get<{ data: ExplorerDocument[] }>('/explorer/documents', { params });
 

@@ -24,6 +24,7 @@ import {
 } from "@/features/settings/SettingsSections";
 import { IdentityCard } from "@/features/settings/IdentityCard";
 import { TypesCard } from "@/features/settings/TypesCard";
+import { FormatsCard } from "@/features/settings/FormatsCard";
 
 function Card({
     icon: Icon,
@@ -156,6 +157,7 @@ export function SettingsPage() {
                             <TypesCard data={data} />
                             <NamingCard data={data} />
                             <DepositCard data={data} />
+                            <FormatsCard data={data} />
                             <StorageCard data={data} />
                             <NotificationsCard data={data} />
                             <ArchiveCard data={data} />

@@ -46,6 +46,7 @@ const OVERVIEW: SettingsOverview = {
     settings: {
         'deposit.max_mb': 500,
         'deposit.multiple': true,
+        'deposit.formats': ['pdf', 'docx', 'zip'],
         'archive.delay_years': 0,
         'notify.deposit': true,
         'notify.validation': true,
@@ -54,13 +55,29 @@ const OVERVIEW: SettingsOverview = {
         'notify.digest': false,
     },
     can: { manage: true, documentary: true },
-    categories: [{ id: 1, code: 'PIECES', name: 'Pièces comptables', types: 1 }],
+    categories: [
+        { id: 1, code: 'PIECES', name: 'Pièces comptables', types: 1 },
+        { id: 2, code: 'COMMERCIAL', name: 'Commercial', types: 1 },
+    ],
     types: [
         { id: 1, code: 'FACT-ACH', name: 'Facture fournisseur', requires_validation: false, is_active: true, space: 'client', target: 'ex/pc/ach', cabinet_only: false, category: { id: 1, code: 'PIECES', name: 'Pièces comptables' } },
+        { id: 2, code: 'DEVIS', name: 'Devis', requires_validation: false, is_active: true, space: 'cabinet', target: 'cab/com', cabinet_only: false, category: { id: 2, code: 'COMMERCIAL', name: 'Commercial' } },
     ],
     targets: [{ key: 'ex/pc/ach', label: 'EX_AAAA › 01 Pièces comptables › 01 Achats', space: 'client' }],
     naming: { pattern: 'AAAA-MM-JJ_PROPRIETAIRE_TYPE_TIERS_LIBELLE.ext', rules: 'Règles.' },
-    deposit: { max_cap_mb: 500, max_files: 20, allowed: ['PDF', 'DOCX'], refused: ['EXE', 'ZIP'], antivirus: 'Non analysé en local.' },
+    deposit: {
+        max_cap_mb: 500,
+        max_files: 20,
+        formats: [
+            { ext: 'pdf', label: 'PDF', allowed: true, active: false },
+            { ext: 'docx', label: 'Word', allowed: true, active: false },
+            { ext: 'zip', label: 'Archive ZIP', allowed: true, active: false },
+            { ext: 'rar', label: 'Archive RAR', allowed: false, active: false },
+            { ext: 'html', label: 'Page HTML', allowed: false, active: true },
+        ],
+        forbidden: ['EXE', 'BAT'],
+        antivirus: 'Non analysé en local.',
+    },
     departments: [{ id: 1, code: 'DEP-01', name: 'Comptabilité', manager: 'Awa Koné', clients: 3 }],
     storage: { used_bytes: 858993459, quota_bytes: 1073741824, percent: 80, alert_percent: 80 },
 };
@@ -221,5 +238,46 @@ describe('paramètres documentaires', () => {
         const naming = screen.getByRole('region', { name: 'Règles de nommage' });
         expect(await within(naming).findByText('2026-11-30_CLI-0001_FACT-ACH_Orange-CI_Abonnement-fibre-mars.pdf')).toBeInTheDocument();
         expect(computeName).toHaveBeenCalledWith(expect.objectContaining({ type_code: 'FACT-ACH', client_code: 'CLI-0001' }));
+    }, 30000);
+
+    it('affiche tous les types dans un seul tableau, filtrable par catégorie', async () => {
+        const user = userEvent.setup();
+        renderApp(PATH);
+
+        const types = await screen.findByRole('region', { name: 'Types de documents' }, LAZY);
+        expect(within(types).queryByRole('tab')).not.toBeInTheDocument();
+        expect(within(types).getByText('FACT-ACH')).toBeInTheDocument();
+        expect(within(types).getByText('DEVIS')).toBeInTheDocument();
+
+        await user.selectOptions(within(types).getByRole('combobox', { name: 'Filtrer par catégorie' }), '2');
+        expect(within(types).queryByText('FACT-ACH')).not.toBeInTheDocument();
+        expect(within(types).getByText('DEVIS')).toBeInTheDocument();
+    }, 30000);
+
+    it('déplace les formats par clic ou glisser-déposer, signale les changements puis enregistre', async () => {
+        const user = userEvent.setup();
+        renderApp(PATH);
+
+        const card = await screen.findByRole('region', { name: 'Formats autorisés' }, LAZY);
+        const allowedZone = within(card).getByRole('region', { name: 'Zone des formats autorisés' });
+        const refusedZone = within(card).getByRole('region', { name: 'Zone des formats refusés' });
+        expect(within(card).getByText('EXE, BAT')).toBeInTheDocument();
+        expect(within(card).getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+
+        // Clic (ou clavier) : ZIP passe dans les refusés et reste signalé.
+        await user.click(within(allowedZone).getByRole('button', { name: /^ZIP \(Archive ZIP\) : autorisé/ }));
+        expect(within(refusedZone).getByRole('button', { name: /^ZIP \(Archive ZIP\) : refusé, modifié/ })).toBeInTheDocument();
+
+        // Glisser-déposer : RAR passe dans les autorisés.
+        const store: Record<string, string> = {};
+        const dataTransfer = { setData: (k: string, v: string) => (store[k] = v), getData: (k: string) => store[k] ?? '', effectAllowed: '' };
+        fireEvent.dragStart(within(refusedZone).getByRole('button', { name: /^RAR/ }), { dataTransfer });
+        fireEvent.dragOver(allowedZone, { dataTransfer });
+        fireEvent.drop(allowedZone, { dataTransfer });
+        expect(within(allowedZone).getByRole('button', { name: /^RAR \(Archive RAR\) : autorisé, modifié/ })).toBeInTheDocument();
+        expect(within(card).getByRole('status')).toHaveTextContent('2 formats déplacés');
+
+        await user.click(within(card).getByRole('button', { name: 'Enregistrer' }));
+        await waitFor(() => expect(updateSettings).toHaveBeenCalledWith({ 'deposit.formats': ['pdf', 'docx', 'rar'] }));
     }, 30000);
 });

@@ -24,7 +24,6 @@ import { LockedNote, SettingRow, SettingsCard } from '@/features/settings/Settin
 
 const inputClass =
     'h-[38px] w-full rounded-[9px] border border-line bg-white px-3 text-[13.5px] placeholder:text-ink-3 focus:border-or focus:shadow-[0_0_0_3px_rgba(201,162,39,0.14)] focus:outline-none';
-const chip = 'inline-flex h-6 items-center rounded-md px-2 font-mono text-[11px] font-semibold';
 
 /** Enregistrement d'un groupe de réglages ; rafraîchit la vue d'ensemble. */
 function useSaveSettings() {
@@ -78,7 +77,7 @@ export function StorageCard({ data }: { data: SettingsOverview }) {
     );
 }
 
-/** Paramètres de dépôt (S3) : taille maximale et dépôt multiple ; formats en lecture seule. */
+/** Paramètres de dépôt (S3) : taille maximale et dépôt multiple (formats : FormatsCard). */
 export function DepositCard({ data }: { data: SettingsOverview }) {
     const editable = data.can.documentary;
     const save = useSaveSettings();
@@ -105,24 +104,6 @@ export function DepositCard({ data }: { data: SettingsOverview }) {
             <SettingRow title="Dépôt multiple" hint={`Plusieurs fichiers par dépôt (${data.deposit.max_files} au plus)`}>
                 <Switch label="Dépôt multiple" checked={multiple} disabled={!editable} onChange={setMultiple} />
             </SettingRow>
-            <SettingRow title="Formats autorisés" hint="Contrôle du contenu réel du fichier, pas seulement de l'extension">
-                <LockedNote />
-            </SettingRow>
-            <div className="mb-2 flex flex-wrap gap-1.5">
-                {data.deposit.allowed.map((ext) => (
-                    <span key={ext} className={`${chip} bg-ok-bg text-ok`}>
-                        {ext}
-                    </span>
-                ))}
-            </div>
-            <p className="mb-1 text-[12px] font-semibold text-ink-2">Formats refusés</p>
-            <div className="mb-2 flex flex-wrap gap-1.5">
-                {data.deposit.refused.map((ext) => (
-                    <span key={ext} className={`${chip} bg-danger-bg text-danger`}>
-                        {ext}
-                    </span>
-                ))}
-            </div>
             <SettingRow title="Analyse antivirus" hint={data.deposit.antivirus}>
                 <LockedNote />
             </SettingRow>
