@@ -47,6 +47,9 @@ function Card({
     );
 }
 
+/** Deux colonnes équilibrées sur grand écran, une seule sur mobile ; une carte n'est jamais coupée. */
+const MASONRY = "-mb-4 gap-4 lg:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid";
+
 /**
  * Paramètres de la compagnie (maquette : vSettings, décisions S1 à S4) : informations et logo,
  * départements, catégories et types de documents, nommage, dépôt, notifications, archivage.
@@ -86,66 +89,74 @@ export function SettingsPage() {
                     appartient à la plateforme.
                 </FormAlert>
             ) : (
-                <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+                <div className="flex flex-col gap-4">
+                    {/* Colonnes « maçonnerie » (07/12/2026) : chaque carte se place sous la précédente,
+                        sans espace vide quand deux cartes voisines n'ont pas la même hauteur. */}
                     {canManage && <IdentityCard />}
-
-                    {!canManage && (
-                    <Card icon={Landmark} title="Informations de la compagnie">
-                        <dl className="grid gap-x-[18px] sm:grid-cols-2">
-                            <div className="border-b border-line-soft py-2">
-                                <dt className="text-[10.5px] font-bold tracking-[1px] text-ink-3 uppercase">
-                                    Nom
-                                </dt>
-                                <dd className="mt-0.5 text-[13px] font-semibold text-ebene">
-                                    {company.name}
-                                </dd>
-                            </div>
-                            <div className="border-b border-line-soft py-2">
-                                <dt className="text-[10.5px] font-bold tracking-[1px] text-ink-3 uppercase">
-                                    Code
-                                </dt>
-                                <dd className="mt-0.5 text-[13px] font-semibold text-ebene">
-                                    {company.code ?? "Non renseigné"}
-                                </dd>
-                            </div>
-                        </dl>
-                        <p className="mt-3 text-[11.5px] text-ink-3">
-                            La fiche d’identité de l’organisation est tenue par
-                            son Administrateur.
-                        </p>
-                    </Card>
-                    )}
-
-                    {canManage && (
-                        <Card icon={ImageUp} title="Logo de la compagnie">
-                            <p className="mb-3 text-[12.5px] text-ink-2">
-                                Le logo s’affiche dans la barre latérale pour
-                                tous les comptes de la compagnie.
+                    <div className={MASONRY}>
+                        {!canManage && (
+                        <Card icon={Landmark} title="Informations de la compagnie">
+                            <dl className="grid gap-x-[18px] sm:grid-cols-2">
+                                <div className="border-b border-line-soft py-2">
+                                    <dt className="text-[10.5px] font-bold tracking-[1px] text-ink-3 uppercase">
+                                        Nom
+                                    </dt>
+                                    <dd className="mt-0.5 text-[13px] font-semibold text-ebene">
+                                        {company.name}
+                                    </dd>
+                                </div>
+                                <div className="border-b border-line-soft py-2">
+                                    <dt className="text-[10.5px] font-bold tracking-[1px] text-ink-3 uppercase">
+                                        Code
+                                    </dt>
+                                    <dd className="mt-0.5 text-[13px] font-semibold text-ebene">
+                                        {company.code ?? "Non renseigné"}
+                                    </dd>
+                                </div>
+                            </dl>
+                            <p className="mt-3 text-[11.5px] text-ink-3">
+                                La fiche d’identité de l’organisation est tenue par
+                                son Administrateur.
                             </p>
-                            <LogoUploader
-                                currentUrl={company.logo_url ?? null}
-                                onUpload={(file) => uploadOwnLogo(file)}
-                                onRemove={() => removeOwnLogo()}
-                                onChanged={(message) => {
-                                    void queryClient.invalidateQueries({
-                                        queryKey: CURRENT_USER_KEY,
-                                    });
-                                    toast({ tone: "success", title: message });
-                                }}
-                            />
                         </Card>
-                    )}
+                        )}
+
+                        {canManage && (
+                            <Card icon={ImageUp} title="Logo de la compagnie">
+                                <p className="mb-3 text-[12.5px] text-ink-2">
+                                    Le logo s’affiche dans la barre latérale pour
+                                    tous les comptes de la compagnie.
+                                </p>
+                                <LogoUploader
+                                    currentUrl={company.logo_url ?? null}
+                                    onUpload={(file) => uploadOwnLogo(file)}
+                                    onRemove={() => removeOwnLogo()}
+                                    onChanged={(message) => {
+                                        void queryClient.invalidateQueries({
+                                            queryKey: CURRENT_USER_KEY,
+                                        });
+                                        toast({ tone: "success", title: message });
+                                    }}
+                                />
+                            </Card>
+                        )}
+                        {data && (
+                            <>
+                                <DepartmentsCard data={data} />
+                                <CategoriesCard data={data} />
+                                <NamingCard data={data} />
+                            </>
+                        )}
+                    </div>
 
                     {overview.isError && (
-                        <div className="lg:col-span-2">
-                            <FormAlert tone="error">
-                                {apiErrorMessage(overview.error)}
-                            </FormAlert>
-                        </div>
+                        <FormAlert tone="error">
+                            {apiErrorMessage(overview.error)}
+                        </FormAlert>
                     )}
                     {overview.isPending && (
                         <p
-                            className="py-6 text-center text-sm text-ink-3 lg:col-span-2"
+                            className="py-6 text-center text-sm text-ink-3"
                             role="status"
                         >
                             Chargement des paramètres
@@ -153,16 +164,15 @@ export function SettingsPage() {
                     )}
                     {data && (
                         <>
-                            <DepartmentsCard data={data} />
-                            <CategoriesCard data={data} />
                             <TypesCard data={data} />
-                            <NamingCard data={data} />
-                            <DepositCard data={data} />
+                            <div className={MASONRY}>
+                                <DepositCard data={data} />
+                                <RubricsCard data={data} />
+                                <StorageCard data={data} />
+                                <NotificationsCard data={data} />
+                                <ArchiveCard data={data} />
+                            </div>
                             <FormatsCard data={data} />
-                            <RubricsCard data={data} />
-                            <StorageCard data={data} />
-                            <NotificationsCard data={data} />
-                            <ArchiveCard data={data} />
                         </>
                     )}
                 </div>
