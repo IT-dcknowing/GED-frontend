@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Download, Eye, GitBranch, Pencil, ShieldAlert, Sparkles, Stamp, Trash2, X } from 'lucide-react';
+import { ArrowRightLeft, Download, Eye, GitBranch, Pencil, Share2, ShieldAlert, Sparkles, Stamp, Trash2, X } from 'lucide-react';
 
 import { apiErrorMessage } from '@/api/client';
 import { useToast } from '@/components/ui/Toast';
@@ -104,6 +104,7 @@ export function DocumentDetail({
     onReview,
     onEdit,
     onDelete,
+    onShare,
     onUpdated,
 }: {
     document: ExplorerDocument;
@@ -115,6 +116,8 @@ export function DocumentDetail({
     onReview: () => void;
     onEdit: () => void;
     onDelete: () => void;
+    /** Partage nominatif en consultation (série 2, point 6.1). */
+    onShare?: () => void;
     /** Fiche modifiée depuis la fiche elle-même (valeurs détectées appliquées). */
     onUpdated?: (doc: ExplorerDocument) => void;
 }) {
@@ -195,6 +198,11 @@ export function DocumentDetail({
                     {document.can.add_version && (
                         <Button size="sm" variant="secondary" onClick={onNewVersion} icon={<GitBranch aria-hidden="true" className="size-3.5" />}>
                             Nouvelle version
+                        </Button>
+                    )}
+                    {document.can.share && onShare && (
+                        <Button size="sm" variant="secondary" onClick={onShare} icon={<Share2 aria-hidden="true" className="size-3.5" />}>
+                            Partager
                         </Button>
                     )}
                     {document.can.delete && (

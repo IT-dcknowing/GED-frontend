@@ -33,3 +33,17 @@ export async function shareDocument(id: number, userIds: number[]): Promise<stri
 
     return data.message;
 }
+
+export type DocumentShareEntry = ShareRecipient & { shared_by: string | null; shared_at: string | null };
+
+export async function listDocumentShares(id: number): Promise<DocumentShareEntry[]> {
+    const { data } = await api.get<{ data: DocumentShareEntry[] }>(`/documents/${id}/shares`);
+
+    return data.data;
+}
+
+export async function revokeShare(id: number, userId: number): Promise<string> {
+    const { data } = await api.delete<{ message: string }>(`/documents/${id}/shares/${userId}`);
+
+    return data.message;
+}

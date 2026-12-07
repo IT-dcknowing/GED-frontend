@@ -5,6 +5,8 @@ import { useId, useMemo, useState } from 'react';
 import { apiErrorMessage } from '@/api/client';
 import { fetchShareRecipients, type ShareRecipient } from '@/api/shares';
 
+const NONE: number[] = [];
+
 const normalize = (value: string) =>
     value
         .normalize('NFD')
@@ -15,7 +17,18 @@ const normalize = (value: string) =>
  * Sélecteur de collaborateurs (série 2, point 6.1) : recherche par nom, département ou rôle ;
  * seuls les comptes actifs de l'organisation sont proposés (liste fournie par le serveur).
  */
-export function RecipientPicker({ value, onChange, enabled = true }: { value: number[]; onChange: (ids: number[]) => void; enabled?: boolean }) {
+export function RecipientPicker({
+    value,
+    onChange,
+    enabled = true,
+    exclude = NONE,
+}: {
+    value: number[];
+    onChange: (ids: number[]) => void;
+    enabled?: boolean;
+    /** Comptes déjà destinataires : non proposés. */
+    exclude?: number[];
+}) {
     const recipients = useQuery({ queryKey: ['shares', 'recipients'], queryFn: fetchShareRecipients, enabled, staleTime: 5 * 60 * 1000 });
     const [query, setQuery] = useState('');
     const listId = useId();
@@ -25,10 +38,10 @@ export function RecipientPicker({ value, onChange, enabled = true }: { value: nu
 
     const matches = useMemo(() => {
         const q = normalize(query.trim());
-        const pool = all.filter((r) => !value.includes(r.id));
+        const pool = all.filter((r) => !value.includes(r.id) && !exclude.includes(r.id));
 
         return (q ? pool.filter((r) => normalize(`${r.name} ${r.department ?? ''} ${r.role ?? ''}`).includes(q)) : pool).slice(0, 8);
-    }, [all, query, value]);
+    }, [all, query, value, exclude]);
 
     if (recipients.isError) {
         return <p className="text-[12.5px] text-danger">{apiErrorMessage(recipients.error)}</p>;

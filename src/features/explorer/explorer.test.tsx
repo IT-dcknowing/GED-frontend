@@ -23,7 +23,7 @@ import {
     type ExplorerFolder,
 } from '@/api/explorer';
 import { createDocumentType, fetchSettings, type SettingsOverview } from '@/api/settings';
-import { fetchShareRecipients } from '@/api/shares';
+import { fetchShareRecipients, listDocumentShares, revokeShare, shareDocument } from '@/api/shares';
 import { renderApp } from '@/test/renderWithRouter';
 
 vi.mock('@/api/auth', () => ({
@@ -58,6 +58,9 @@ vi.mock('@/api/explorer', async (importOriginal) => ({
 vi.mock('@/api/shares', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@/api/shares')>()),
     fetchShareRecipients: vi.fn(),
+    listDocumentShares: vi.fn(),
+    shareDocument: vi.fn(),
+    revokeShare: vi.fn(),
 }));
 
 vi.mock('@/api/settings', async (importOriginal) => ({
@@ -148,6 +151,9 @@ beforeEach(() => {
         ],
         max: 20,
     });
+    vi.mocked(listDocumentShares).mockReset().mockResolvedValue([]);
+    vi.mocked(shareDocument).mockReset();
+    vi.mocked(revokeShare).mockReset();
     vi.mocked(deleteDocument).mockReset().mockResolvedValue();
     vi.mocked(restoreDocument).mockReset();
     vi.mocked(listTrash).mockReset().mockResolvedValue([]);
@@ -238,6 +244,48 @@ describe('Explorateur documentaire', () => {
         await waitFor(() => expect(depositDocuments).toHaveBeenCalled());
         expect(vi.mocked(depositDocuments).mock.calls[0]![0]).toMatchObject({ submit: true, share_with: [9] });
     }, 30000);
+
+    it('partage un document déjà déposé depuis sa fiche, en consultation', async () => {
+        const user = userEvent.setup();
+        vi.mocked(listDocuments).mockResolvedValue([{ ...DOC, can: { ...DOC.can, share: true } }]);
+        vi.mocked(listDocumentShares).mockResolvedValue([
+            { id: 8, name: 'Yann Gomis', department: 'Comptabilité', role: 'Collaborateur', shared_by: 'Awa Koné', shared_at: '2026-12-07T10:00:00+00:00' },
+        ]);
+        vi.mocked(shareDocument).mockResolvedValue('Document partagé avec 1 collaborateur(s), en consultation.');
+        vi.mocked(revokeShare).mockResolvedValue('Partage retiré.');
+        renderApp(PATH);
+
+        const tree = await screen.findByRole('tree', { name: 'Arborescence' }, LAZY);
+        await user.click(within(tree).getByRole('button', { name: '01 Achats' }));
+        await user.click(await screen.findByRole('button', { name: DOC.name }));
+        await user.click(within(screen.getByRole('complementary', { name: 'Fiche du document' })).getByRole('button', { name: 'Partager' }));
+
+        const dialog = await screen.findByRole('dialog', { name: 'Partager le document' });
+        expect(dialog).toHaveTextContent('Ils ne pourront ni le modifier, ni le déplacer, ni le valider');
+        const current = await within(dialog).findByRole('region', { name: 'Déjà partagé avec' });
+        expect(within(current).getByText('Yann Gomis')).toBeInTheDocument();
+
+        // Un destinataire actuel n'est pas proposé une seconde fois.
+        const adding = within(dialog).getByRole('region', { name: 'Ajouter des collaborateurs' });
+        await within(adding).findByRole('button', { name: /Mariam Diallo/ });
+        expect(within(adding).queryByRole('button', { name: /Yann Gomis/ })).not.toBeInTheDocument();
+        await user.click(within(adding).getByRole('button', { name: /Mariam Diallo/ }));
+        await user.click(within(dialog).getByRole('button', { name: 'Partager' }));
+        await waitFor(() => expect(shareDocument).toHaveBeenCalledWith(11, [9]));
+
+        await user.click(within(current).getByRole('button', { name: 'Retirer le partage avec Yann Gomis' }));
+        await waitFor(() => expect(revokeShare).toHaveBeenCalledWith(11, 8));
+    }, 30000);
+
+    it('n’affiche pas « Partager » sans le droit de partager', async () => {
+        const user = userEvent.setup();
+        renderApp(PATH);
+
+        const tree = await screen.findByRole('tree', { name: 'Arborescence' }, LAZY);
+        await user.click(within(tree).getByRole('button', { name: '01 Achats' }));
+        await user.click(await screen.findByRole('button', { name: DOC.name }));
+        expect(within(screen.getByRole('complementary', { name: 'Fiche du document' })).queryByRole('button', { name: 'Partager' })).not.toBeInTheDocument();
+    }, 20000);
 
     it('propose le type et le nom calculé au dépôt depuis la rubrique', async () => {
         const user = userEvent.setup();

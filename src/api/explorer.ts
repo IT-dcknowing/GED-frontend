@@ -96,7 +96,7 @@ export type ExplorerDocument = {
     /** Corbeille (lot 3.6). */
     deleted_at?: string | null;
     deleted_by?: string | null;
-    can: { download: boolean; move: boolean; edit?: boolean; reason_required?: boolean; add_version?: boolean; delete?: boolean; restore?: boolean; submit?: boolean; validate?: boolean };
+    can: { download: boolean; move: boolean; edit?: boolean; reason_required?: boolean; add_version?: boolean; delete?: boolean; restore?: boolean; submit?: boolean; validate?: boolean; share?: boolean };
 };
 
 export type DepositPayload = {

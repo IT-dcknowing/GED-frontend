@@ -23,6 +23,7 @@ import { DeleteDocumentDialog, TrashDialog } from '@/features/explorer/TrashDial
 import { ancestors, buildIndex, height } from '@/features/explorer/tree';
 import { useAddVersion, useBulkAction, useUpdateMetadata, useExplorerClients, useFolderDocuments, useFolderMutations, useMoveDocument, useSearchDocuments, useTrashMutations, useTree } from '@/features/explorer/useExplorer';
 import { MetadataDialog } from '@/features/explorer/MetadataDialog';
+import { ShareDialog } from '@/features/explorer/ShareDialog';
 import { NewVersionDialog } from '@/features/explorer/VersionDialogs';
 import { ReviewDialog } from '@/features/validations/ReviewDialog';
 import { serverFieldErrors } from '@/lib/serverErrors';
@@ -76,6 +77,7 @@ export function ExplorerPage() {
     const [versionError, setVersionError] = useState<string | null>(null);
     const [reviewing, setReviewing] = useState<ExplorerDocument | null>(null);
     const [editing, setEditing] = useState<ExplorerDocument | null>(null);
+    const [sharing, setSharing] = useState<ExplorerDocument | null>(null);
     const [editError, setEditError] = useState<string | null>(null);
     const updateMetadata = useUpdateMetadata();
     // Sélection multiple (étape 2, B1) : limitée à la liste affichée, vidée à chaque changement de dossier.
@@ -613,6 +615,7 @@ export function ExplorerPage() {
                                     setEditing(selected);
                                 }}
                                 onDelete={() => { setTrashError(null); setToTrash(selected); }}
+                                onShare={() => setSharing(selected)}
                                 onUpdated={setSelected}
                             />
                         )}
@@ -642,6 +645,8 @@ export function ExplorerPage() {
                     )
                 }
             />
+
+            <ShareDialog document={sharing} onClose={() => setSharing(null)} />
 
             <MetadataDialog
                 document={editing}
