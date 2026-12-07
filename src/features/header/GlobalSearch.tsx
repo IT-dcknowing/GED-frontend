@@ -7,7 +7,8 @@ import { explorerLink, searchGlobal } from '@/api/header';
 
 /**
  * Recherche globale de l'en-tête (maquette : .g-search) : documents, clients et dossiers du
- * périmètre, tous clients confondus, sur les métadonnées (nom, libellé, tiers, type).
+ * périmètre, tous clients confondus. Documents : chaque mot dans les métadonnées, l'emplacement ou
+ * le contenu (série 2, point 20) ; Entrée ou « Voir les N documents trouvés » ouvre la page Recherche.
  */
 export function GlobalSearch() {
     const navigate = useNavigate();
@@ -56,7 +57,10 @@ export function GlobalSearch() {
                     setOpen(true);
                 }}
                 onFocus={() => setOpen(true)}
-                onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}
+                onKeyDown={(event) => {
+                    if (event.key === 'Escape') setOpen(false);
+                    if (event.key === 'Enter' && value.trim().length >= 2) go(`/recherche?q=${encodeURIComponent(value.trim())}`);
+                }}
                 placeholder="Rechercher un document, un client, un dossier"
                 aria-label="Recherche globale"
                 aria-controls={listId}
@@ -95,6 +99,12 @@ export function GlobalSearch() {
                                 </button>
                             ))}
                         </>
+                    )}
+                    {data && (
+                        <button type="button" className={`${hit} justify-center text-[12.5px] font-semibold text-or-brun`} onClick={() => go(`/recherche?q=${encodeURIComponent(data.q)}`)}>
+                            <Search aria-hidden="true" className="size-3.5" />
+                            {(data.documents_total ?? 0) > data.documents.length ? `Voir les ${data.documents_total} documents trouvés` : 'Recherche avancée et filtres'}
+                        </button>
                     )}
                     {data && data.clients.length > 0 && (
                         <>

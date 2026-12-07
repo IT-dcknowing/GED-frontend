@@ -7,6 +7,8 @@ import { BACKGROUND } from '@/lib/idle';
 
 export type SearchResults = {
     q: string;
+    /** Nombre total de documents trouvés (seuls les premiers sont listés ici). */
+    documents_total?: number;
     documents: {
         id: number;
         name: string;

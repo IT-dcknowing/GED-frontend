@@ -14,6 +14,7 @@ import {
     Layers,
     LogOut,
     Menu,
+    Search,
     Settings,
     Share2,
     Stamp,
@@ -67,6 +68,7 @@ const NAV_GROUPS: NavGroup[] = [
         label: 'Documents',
         items: [
             { to: '/explorateur', label: 'Explorateur documentaire', icon: FolderTree, visible: (user) => Boolean(user?.company) },
+            { to: '/recherche', label: 'Recherche', icon: Search, visible: (user) => Boolean(user?.company) },
             { to: '/partages', label: 'Partagés avec moi', icon: Share2, visible: (user) => Boolean(user?.company) },
             { to: '/clients', label: 'Clients', icon: Building2, module: 'clients', visible: (user) => Boolean(user?.company) },
             { to: '/departements', label: 'Départements', enterpriseLabel: 'Services', icon: Briefcase, visible: canViewDepartments },
