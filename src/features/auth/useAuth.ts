@@ -9,6 +9,8 @@ export function useCurrentUser() {
         queryKey: CURRENT_USER_KEY,
         queryFn: fetchCurrentUser,
         staleTime: 5 * 60 * 1000,
+        // Échec : page « Serveur injoignable » (guards.tsx), sans notification en plus.
+        meta: { silent: true },
     });
 }
 

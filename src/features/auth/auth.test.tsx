@@ -60,6 +60,15 @@ async function fill(label: string | RegExp, value: string) {
     await userEvent.type(await screen.findByLabelText(label), value);
 }
 
+/** Zone des notifications globales (point 18) et messages affichés sur la page, hors notifications. */
+const toasts = () => screen.getByLabelText('Notifications');
+async function onPage(role: 'alert' | 'status'): Promise<HTMLElement> {
+    const found = (await screen.findAllByRole(role)).filter((el) => !toasts().contains(el));
+    expect(found).toHaveLength(1);
+
+    return found[0]!;
+}
+
 describe('AUTH-01 connexion', () => {
     beforeEach(() => {
         vi.mocked(fetchCurrentUser).mockReset().mockResolvedValue(null);
@@ -113,7 +122,8 @@ describe('AUTH-01 connexion', () => {
         await fill('Mot de passe', 'mauvais');
         await userEvent.click(screen.getByRole('button', { name: /se connecter/i }));
 
-        expect(await screen.findByRole('alert')).toHaveTextContent('Adresse e-mail ou mot de passe incorrect.');
+        expect(await onPage('alert')).toHaveTextContent('Adresse e-mail ou mot de passe incorrect.');
+        expect(within(toasts()).getByRole('alert')).toHaveTextContent('Adresse e-mail ou mot de passe incorrect.');
     });
 
     it('ouvre l’accueil après une connexion réussie (A7)', async () => {
@@ -203,7 +213,8 @@ describe('AUTH-02 et AUTH-03 mot de passe oublié', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Envoyer le lien' }));
 
         expect(await screen.findByRole('heading', { name: 'Demande envoyée' })).toBeInTheDocument();
-        expect(screen.getByRole('status')).toHaveTextContent('Si un compte actif correspond');
+        expect(await onPage('status')).toHaveTextContent('Si un compte actif correspond');
+        expect(within(toasts()).getByRole('status')).toHaveTextContent('Demande envoyée');
         expect(vi.mocked(forgotPassword).mock.calls[0]?.[0]).toBe('test@exemple.test');
     });
 
@@ -250,7 +261,7 @@ describe('AUTH-02 et AUTH-03 mot de passe oublié', () => {
         await fill('Confirmation du nouveau mot de passe', 'NouveauSecret2026');
         await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le nouveau mot de passe' }));
 
-        const alert = await screen.findByRole('alert');
+        const alert = await onPage('alert');
         expect(alert).toHaveTextContent('invalide ou a expiré');
         expect(within(alert).getByRole('link', { name: 'Faire une nouvelle demande' })).toBeInTheDocument();
     });
@@ -284,7 +295,8 @@ describe('AUTH-05 modification du mot de passe et session', () => {
         await fill('Confirmation du nouveau mot de passe', 'NouveauSecret2026');
         await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le nouveau mot de passe' }));
 
-        expect(await screen.findByText('Le mot de passe actuel est incorrect.')).toBeInTheDocument();
+        expect(await within(toasts()).findByText('Le mot de passe actuel est incorrect.')).toBeInTheDocument();
+        expect(screen.getAllByText('Le mot de passe actuel est incorrect.')).toHaveLength(2);
         expect(screen.getByLabelText('Mot de passe actuel')).toHaveAttribute('aria-invalid', 'true');
     });
 
@@ -327,7 +339,8 @@ describe('AUTH-05 modification du mot de passe et session', () => {
 
         act(() => emitAuthEvent('account-disabled'));
 
-        expect(await screen.findByRole('alert')).toHaveTextContent('Votre compte a été désactivé.');
+        expect(await onPage('alert')).toHaveTextContent('Votre compte a été désactivé.');
+        expect(within(toasts()).getByRole('alert')).toHaveTextContent('Compte désactivé');
     });
 
     it('affiche une page 404 pour une adresse inconnue', async () => {

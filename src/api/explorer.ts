@@ -162,6 +162,7 @@ export class PartialDepositError extends Error {
         public readonly reason: unknown,
     ) {
         super('Dépôt interrompu');
+        this.name = 'PartialDepositError';
     }
 }
 

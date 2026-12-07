@@ -8,7 +8,7 @@ export function useArchives() {
 
 /** Pastille du menu : propositions à confirmer. */
 export function useArchivesSummary(enabled: boolean) {
-    return useQuery({ queryKey: ['archives', 'summary'], queryFn: archivesSummary, enabled, staleTime: 60 * 1000, refetchInterval: 60 * 1000 });
+    return useQuery({ queryKey: ['archives', 'summary'], queryFn: archivesSummary, enabled, staleTime: 60 * 1000, refetchInterval: 60 * 1000, meta: { silent: true } });
 }
 
 /** Toute action rafraîchit les archives, les exercices, l'explorateur et le tableau de bord. */

@@ -98,6 +98,11 @@ export function apiErrorMessage(error: unknown): string {
         return error.message;
     }
 
+    // Dépôt par lots interrompu (api/explorer.ts) : nombre de fichiers déjà enregistrés et motif du refus.
+    if (error instanceof Error && error.name === 'PartialDepositError' && 'deposited' in error) {
+        return `${String(error.deposited)} fichier(s) déposé(s), puis le lot suivant a été refusé : ${apiErrorMessage((error as Error & { reason?: unknown }).reason)}`;
+    }
+
     if (!isAxiosError<LaravelErrorBody>(error)) {
         return 'Une erreur inattendue est survenue.';
     }

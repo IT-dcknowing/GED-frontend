@@ -72,3 +72,39 @@
         repeating-linear-gradient(88deg, rgba(255, 255, 255, 0.014) 0 1px, transparent 1px 14px),
         radial-gradient(1200px 500px at -10% -20%, rgba(201, 162, 39, 0.07), transparent 60%);
 }
+
+/*
+| Notifications globales (série 2, point 18) : arrivée par la droite, barre du temps restant
+| (suspendue au survol). Mouvement réduit : ni glissement ni barre.
+*/
+@keyframes toast-in {
+    from {
+        opacity: 0;
+        transform: translateX(16px);
+    }
+}
+
+@keyframes toast-progress {
+    from {
+        transform: scaleX(1);
+    }
+    to {
+        transform: scaleX(0);
+    }
+}
+
+.toast-enter {
+    animation: toast-in 0.18s ease-out;
+}
+
+.toast-progress {
+    animation-name: toast-progress;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toast-progress {
+        display: none;
+    }
+}

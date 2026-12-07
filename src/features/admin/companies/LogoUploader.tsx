@@ -2,6 +2,7 @@ import { ImageUp, Trash2, Upload } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { apiErrorMessage } from '@/api/client';
+import { notify } from '@/components/ui/Toast';
 import { FormAlert } from '@/components/form/FormAlert';
 import { Button } from '@/components/ui/Button';
 
@@ -72,6 +73,7 @@ export function LogoUploader({ currentUrl, onUpload, onRemove, onChanged, noun =
             onChanged?.(`${Noun} enregistré.`);
         } catch (err) {
             setError(apiErrorMessage(err));
+            notify({ tone: 'error', title: 'Enregistrement impossible', message: apiErrorMessage(err) });
         } finally {
             setPending(null);
         }
@@ -86,6 +88,7 @@ export function LogoUploader({ currentUrl, onUpload, onRemove, onChanged, noun =
             onChanged?.(`${Noun} retiré.`);
         } catch (err) {
             setError(apiErrorMessage(err));
+            notify({ tone: 'error', title: 'Retrait impossible', message: apiErrorMessage(err) });
         } finally {
             setPending(null);
         }

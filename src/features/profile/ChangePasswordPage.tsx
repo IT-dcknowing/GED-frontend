@@ -1,13 +1,10 @@
 import { KeyRound } from 'lucide-react';
-import { useState } from 'react';
 
-import { FormAlert } from '@/components/form/FormAlert';
+import { notify } from '@/components/ui/Toast';
 import { ChangePasswordForm } from '@/features/auth/ChangePasswordForm';
 
 /** AUTH-05 : modification du mot de passe depuis le profil (règles C5, C6). */
 export function ChangePasswordPage() {
-    const [saved, setSaved] = useState(false);
-
     return (
         <div className="max-w-xl">
             <div className="mb-[18px]">
@@ -29,15 +26,10 @@ export function ChangePasswordPage() {
                     Mot de passe
                 </h2>
                 <div className="p-4">
-                    {saved && (
-                        <FormAlert tone="success">
-                            Votre mot de passe a été modifié. Vos autres sessions ont été fermées.
-                        </FormAlert>
-                    )}
                     <ChangePasswordForm
                         currentLabel="Mot de passe actuel"
                         submitLabel="Enregistrer le nouveau mot de passe"
-                        onSuccess={() => setSaved(true)}
+                        onSuccess={() => notify({ tone: 'success', title: 'Mot de passe modifié', message: 'Vos autres sessions ont été fermées.' })}
                     />
                 </div>
             </section>

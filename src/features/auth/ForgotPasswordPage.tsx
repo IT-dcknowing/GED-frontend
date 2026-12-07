@@ -10,6 +10,7 @@ import { forgotPassword } from '@/api/auth';
 import { FormAlert } from '@/components/form/FormAlert';
 import { IconInput } from '@/components/form/IconInput';
 import { Button } from '@/components/ui/Button';
+import { notify } from '@/components/ui/Toast';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 import { applyServerErrors } from '@/lib/serverErrors';
 
@@ -47,6 +48,7 @@ export function ForgotPasswordPage() {
     const onSubmit = handleSubmit((values) => {
         setServerError(null);
         mutation.mutate(values.email, {
+            onSuccess: (message) => notify({ tone: 'success', title: 'Demande envoyée', message }),
             onError: (error) => setServerError(applyServerErrors(error, setError, ['email'])),
         });
     });

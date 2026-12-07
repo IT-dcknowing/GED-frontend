@@ -18,7 +18,7 @@ export function NotificationBell() {
     const client = useQueryClient();
     const [open, setOpen] = useState(false);
     const box = useRef<HTMLDivElement>(null);
-    const list = useQuery({ queryKey: ['notifications'], queryFn: listNotifications, refetchInterval: 60 * 1000, staleTime: 30 * 1000 });
+    const list = useQuery({ queryKey: ['notifications'], queryFn: listNotifications, refetchInterval: 60 * 1000, staleTime: 30 * 1000, meta: { silent: true } });
     const refresh = () => void client.invalidateQueries({ queryKey: ['notifications'] });
     const readOne = useMutation({ mutationFn: (id: number) => readNotification(id), onSuccess: refresh });
     const readAll = useMutation({ mutationFn: readAllNotifications, onSuccess: refresh });

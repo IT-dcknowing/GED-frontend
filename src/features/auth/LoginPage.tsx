@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { LogIn, User } from 'lucide-react';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { z } from 'zod';
@@ -9,6 +10,7 @@ import { FormAlert } from '@/components/form/FormAlert';
 import { IconInput } from '@/components/form/IconInput';
 import { PasswordInput } from '@/components/form/PasswordInput';
 import { Button } from '@/components/ui/Button';
+import { notify } from '@/components/ui/Toast';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 import { landingPath, useLogin } from '@/features/auth/useAuth';
 
@@ -24,13 +26,15 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 
 /** Raisons d'arrivée sur la page, transmises dans l'adresse (?raison=…). */
-const REASONS: Record<string, { tone: 'info' | 'error'; text: string }> = {
+const REASONS: Record<string, { tone: 'info' | 'error'; title: string; text: string }> = {
     'session-expiree': {
         tone: 'info',
+        title: 'Session expirée',
         text: 'Votre session a expiré après une période d\'inactivité. Reconnectez-vous pour continuer.',
     },
     'compte-desactive': {
         tone: 'error',
+        title: 'Compte désactivé',
         text: 'Votre compte a été désactivé. Contactez l\'administrateur de la GED.',
     },
 };
@@ -44,6 +48,13 @@ export function LoginPage() {
 
     const state = location.state as { from?: string; success?: string } | null;
     const reason = REASONS[params.get('raison') ?? ''];
+
+    // Messages d'arrivée (série 2, point 18) : notifications globales ; le compte désactivé reste aussi affiché.
+    const success = state?.success;
+    useEffect(() => {
+        if (success) notify({ tone: 'success', title: success });
+        else if (reason) notify({ tone: reason.tone, title: reason.title, message: reason.text });
+    }, [success, reason]);
 
     const {
         register,
@@ -64,10 +75,8 @@ export function LoginPage() {
         <AuthLayout title="Connexion sécurisée" subtitle="Accédez à l'espace documentaire de votre organisation.">
             {loginMutation.isError ? (
                 <FormAlert tone="error">{apiErrorMessage(loginMutation.error)}</FormAlert>
-            ) : state?.success ? (
-                <FormAlert tone="success">{state.success}</FormAlert>
-            ) : reason ? (
-                <FormAlert tone={reason.tone}>{reason.text}</FormAlert>
+            ) : reason?.tone === 'error' ? (
+                <FormAlert tone="error">{reason.text}</FormAlert>
             ) : null}
 
             <form onSubmit={onSubmit} noValidate>

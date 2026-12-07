@@ -18,7 +18,7 @@ export function useValidationList(tab: ValidationTab | null, page: number) {
 
 /** Pastille du menu : rafraîchie toutes les minutes et après chaque action. */
 export function useValidationSummary(enabled: boolean) {
-    return useQuery({ queryKey: ['validations', 'summary'], queryFn: validationSummary, enabled, staleTime: 60 * 1000, refetchInterval: 60 * 1000 });
+    return useQuery({ queryKey: ['validations', 'summary'], queryFn: validationSummary, enabled, staleTime: 60 * 1000, refetchInterval: 60 * 1000, meta: { silent: true } });
 }
 
 export function useDecisions(documentId: number) {
