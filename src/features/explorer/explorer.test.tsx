@@ -23,6 +23,7 @@ import {
     type ExplorerFolder,
 } from '@/api/explorer';
 import { createDocumentType, fetchSettings, type SettingsOverview } from '@/api/settings';
+import { fetchShareRecipients } from '@/api/shares';
 import { renderApp } from '@/test/renderWithRouter';
 
 vi.mock('@/api/auth', () => ({
@@ -52,6 +53,11 @@ vi.mock('@/api/explorer', async (importOriginal) => ({
     checkZip: vi.fn(),
     createFolder: vi.fn(),
     restoreVersion: vi.fn(),
+}));
+
+vi.mock('@/api/shares', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/api/shares')>()),
+    fetchShareRecipients: vi.fn(),
 }));
 
 vi.mock('@/api/settings', async (importOriginal) => ({
@@ -135,6 +141,13 @@ beforeEach(() => {
     ]);
     vi.mocked(listDocuments).mockReset().mockResolvedValue([DOC]);
     vi.mocked(depositDocuments).mockReset();
+    vi.mocked(fetchShareRecipients).mockReset().mockResolvedValue({
+        data: [
+            { id: 8, name: 'Yann Gomis', department: 'Comptabilité', role: 'Collaborateur' },
+            { id: 9, name: 'Mariam Diallo', department: 'Social', role: 'Responsable de Département' },
+        ],
+        max: 20,
+    });
     vi.mocked(deleteDocument).mockReset().mockResolvedValue();
     vi.mocked(restoreDocument).mockReset();
     vi.mocked(listTrash).mockReset().mockResolvedValue([]);
@@ -194,6 +207,38 @@ describe('Explorateur documentaire', () => {
         expect(within(sheet).getByRole('link', { name: 'Télécharger' })).toHaveAttribute('href', '/api/v1/documents/11/download');
     }, 20000);
 
+    it('sépare la transmission pour validation du partage avec des collaborateurs', async () => {
+        const user = userEvent.setup();
+        vi.mocked(listDocumentTypes).mockResolvedValue([
+            {
+                id: 1, code: 'FACT-ACH', name: 'Facture fournisseur (achat)', group: 'Pièces comptables', space: 'client', target: 'ex/pc/ach', cabinet_only: false,
+                requires_validation: true, circuit: { name: 'Deux niveaux', steps: ['Contrôle du département', 'Visa de la Direction'] },
+            },
+        ]);
+        vi.mocked(depositDocuments).mockResolvedValue({ documents: [DOC], folderId: 7 });
+        renderApp(PATH);
+
+        const tree = await screen.findByRole('tree', { name: 'Arborescence' }, LAZY);
+        await user.click(within(tree).getByRole('button', { name: '01 Achats' }));
+        await user.click(await screen.findByRole('button', { name: 'Déposer' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Déposer un document' });
+
+        const validation = await within(dialog).findByRole('region', { name: 'Transmission pour validation' });
+        expect(validation).toHaveTextContent('« Deux niveaux » : 1. Contrôle du département → 2. Visa de la Direction');
+        expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument();
+
+        const sharing = within(dialog).getByRole('region', { name: 'Partage avec des collaborateurs' });
+        await user.type(await within(sharing).findByRole('searchbox', { name: 'Rechercher un collaborateur' }), 'social');
+        expect(within(sharing).queryByText('Yann Gomis')).not.toBeInTheDocument();
+        await user.click(within(sharing).getByRole('button', { name: /Mariam Diallo/ }));
+        expect(within(within(sharing).getByRole('list', { name: 'Collaborateurs sélectionnés' })).getByText('Mariam Diallo')).toBeInTheDocument();
+
+        await user.upload(dialog.querySelector('input[type="file"]') as HTMLInputElement, new File(['%PDF-1.4'], 'scan.pdf', { type: 'application/pdf' }));
+        await user.click(within(dialog).getByRole('button', { name: 'Déposer' }));
+        await waitFor(() => expect(depositDocuments).toHaveBeenCalled());
+        expect(vi.mocked(depositDocuments).mock.calls[0]![0]).toMatchObject({ submit: true, share_with: [9] });
+    }, 30000);
+
     it('propose le type et le nom calculé au dépôt depuis la rubrique', async () => {
         const user = userEvent.setup();
         vi.mocked(depositDocuments).mockResolvedValue({ documents: [DOC], folderId: 7 });
@@ -206,7 +251,7 @@ describe('Explorateur documentaire', () => {
         const dialog = await screen.findByRole('dialog', { name: 'Déposer un document' });
         await waitFor(() => expect(within(dialog).getByText('KANGA DISTRIBUTION › EX_2026 › 01 Pièces comptables › 01 Achats', { exact: false })).toBeInTheDocument());
 
-        await user.type(within(dialog).getByPlaceholderText('ex. Orange CI'), 'Orange CI');
+        await user.type(within(dialog).getByPlaceholderText('ex. DC-KNOWING'), 'Orange CI');
         await user.type(within(dialog).getByPlaceholderText('ex. Abonnement fibre mars'), 'Abonnement fibre mars');
         expect(within(dialog).getByText(/_CLI-0042_FACT-ACH_Orange-CI_Abonnement-fibre-mars\.pdf$/)).toBeInTheDocument();
 
@@ -299,7 +344,7 @@ describe('Explorateur documentaire', () => {
 
         await user.click(within(sheet).getByRole('button', { name: 'Modifier' }));
         const dialog = await screen.findByRole('dialog', { name: 'Modifier les informations' });
-        const tiers = within(dialog).getByPlaceholderText('ex. Orange CI');
+        const tiers = within(dialog).getByPlaceholderText('ex. DC-KNOWING');
         await user.clear(tiers);
         await user.type(tiers, 'MTN CI');
         await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));

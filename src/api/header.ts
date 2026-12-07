@@ -15,7 +15,9 @@ export type SearchResults = {
         status_label: string;
         space: 'client' | 'cabinet';
         client: { id: number; code: string; name: string } | null;
-        folder_id: number;
+        /** Partagé nommément avec le compte : il s'ouvre depuis « Partagés avec moi ». */
+        shared?: boolean;
+        folder_id: number | null;
         folder_path: string | null;
         /** Trouvé dans le contenu du fichier (index de mots chiffrés, étape 3). */
         in_content?: boolean;

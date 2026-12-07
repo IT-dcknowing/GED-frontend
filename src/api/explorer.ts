@@ -44,6 +44,8 @@ export type DocumentTypeOption = {
     target: string | null;
     cabinet_only: boolean;
     requires_validation: boolean;
+    /** Circuit de validation suivi (null : classé directement, sans validation). */
+    circuit?: { name: string; steps: string[] } | null;
 };
 
 export type ExplorerDocument = {
@@ -110,6 +112,8 @@ export type DepositPayload = {
     files: File[];
     /** Type soumis à validation : false garde le dépôt en brouillon. */
     submit?: boolean;
+    /** Partage nominatif (consultation seule), distinct de la transmission pour validation. */
+    share_with?: number[];
 };
 
 export async function listExplorerClients(): Promise<{ clients: ExplorerClient[]; cabinet: boolean }> {
@@ -193,6 +197,7 @@ async function depositBatch(payload: DepositPayload): Promise<{ documents: Explo
     if (amount) form.append('amount', amount);
     payload.files.forEach((file) => form.append('files[]', file));
     if (payload.submit === false) form.append('submit', '0');
+    (payload.share_with ?? []).forEach((id) => form.append('share_with[]', String(id)));
 
     const { data } = await api.post<{ data: ExplorerDocument[]; folder_id: number }>('/documents', form);
 

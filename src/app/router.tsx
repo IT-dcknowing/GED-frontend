@@ -47,6 +47,7 @@ export const routes: RouteObject[] = [
                             { path: '/administration/utilisateurs', lazy: () => import('@/features/admin/users/route') },
                             { path: '/administration/compagnies', lazy: () => import('@/features/admin/companies/route') },
                             { path: '/explorateur', lazy: () => import('@/features/explorer/route') },
+                            { path: '/partages', lazy: () => import('@/features/shares/route') },
                             { element: <RequireModule module="clients" />, children: [{ path: '/clients', lazy: () => import('@/features/clients/route') }] },
                             { path: '/departements', lazy: () => import('@/features/departments/route') },
                             { element: <RequireModule module="exercises" />, children: [{ path: '/exercices', lazy: () => import('@/features/exercises/route') }] },

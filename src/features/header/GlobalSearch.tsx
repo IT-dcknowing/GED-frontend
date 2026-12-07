@@ -81,7 +81,7 @@ export function GlobalSearch() {
                                     key={`d${d.id}`}
                                     type="button"
                                     className={hit}
-                                    onClick={() => go(explorerLink({ space: d.space, clientId: d.client?.id, folderId: d.folder_id, documentId: d.id }))}
+                                    onClick={() => go(d.shared || d.folder_id === null ? '/partages' : explorerLink({ space: d.space, clientId: d.client?.id, folderId: d.folder_id, documentId: d.id }))}
                                 >
                                     <FileText aria-hidden="true" className="size-4 shrink-0 text-or-brun" />
                                     <span className="min-w-0 flex-1">
@@ -89,6 +89,7 @@ export function GlobalSearch() {
                                         <span className="block truncate text-[11px] text-ink-3">
                                             {d.client?.name ?? 'Espace Cabinet'} · {d.status_label}
                                             {d.in_content ? ' · trouvé dans le contenu' : ''}
+                                            {d.shared ? ' · partagé avec vous' : ''}
                                         </span>
                                     </span>
                                 </button>

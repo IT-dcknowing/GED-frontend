@@ -1,4 +1,4 @@
-import { Plus, Upload, X } from 'lucide-react';
+import { Plus, Share2, Stamp, Upload, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 
 import { apiErrorMessage } from '@/api/client';
@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/Modal';
 import { hasPermission, isEnterprise, useCurrentUser } from '@/features/auth/useAuth';
 import { FileBadge } from '@/features/explorer/DocumentsTable';
 import { QuickTypeDialog } from '@/features/explorer/QuickTypeDialog';
+import { RecipientPicker } from '@/features/explorer/RecipientPicker';
 import { ancestors, buildIndex, findTarget, flatten } from '@/features/explorer/tree';
 import { useDeposit, useDepositRules, useDocumentTypes, useTree } from '@/features/explorer/useExplorer';
 import { serverFieldErrors } from '@/lib/serverErrors';
@@ -79,8 +80,13 @@ export function DepositDialog({
     const [error, setError] = useState<string | null>(null);
     const [over, setOver] = useState(false);
     const [prefilled, setPrefilled] = useState(false);
-    // Type soumis à validation : soumettre (par défaut) ou garder en brouillon.
+    // Type soumis à validation : transmis au circuit (par défaut) ou gardé en brouillon.
     const [submitNow, setSubmitNow] = useState(true);
+    // Partage nominatif (série 2, point 6.1) : consultation seule, distinct de la validation.
+    const [shareWith, setShareWith] = useState<number[]>([]);
+    const canShare = hasPermission(me, 'documents.upload') || hasPermission(me, 'documents.edit');
+    // Exemple du champ Tiers : le nom de l'organisation connectée (Paramètres › Identité).
+    const orgName = me?.company?.short_name || me?.company?.name || '';
     // Bouton « + » du type de document : réservé aux comptes qui gèrent les types (Paramètres).
     const [newTypeOpen, setNewTypeOpen] = useState(false);
     const canCreateType = hasPermission(me, 'settings.documentary');
@@ -108,6 +114,7 @@ export function DepositDialog({
         setError(null);
         setPrefilled(false);
         setSubmitNow(true);
+        setShareWith([]);
     }, [preset, clients]);
 
     // Type, exercice et sous-dossier proposés à partir du dossier ouvert.
@@ -180,6 +187,7 @@ export function DepositDialog({
                 amount: space === 'client' ? amount : '',
                 files,
                 submit: type.requires_validation ? submitNow : undefined,
+                share_with: shareWith.length ? shareWith : undefined,
             },
             {
                 onSuccess: ({ documents, folderId }) =>
@@ -461,7 +469,7 @@ export function DepositDialog({
                         <input type="date" className={inputClass} value={date} onChange={(event) => setDate(event.target.value || today())} />
                     </Field>
                     <Field label="Tiers (fournisseur, banque…)">
-                        <input className={inputClass} value={tiers} maxLength={120} placeholder="ex. Orange CI" onChange={(event) => setTiers(event.target.value)} />
+                        <input className={inputClass} value={tiers} maxLength={120} placeholder={orgName ? `ex. ${orgName}` : 'Nom du tiers'} onChange={(event) => setTiers(event.target.value)} />
                     </Field>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -477,20 +485,39 @@ export function DepositDialog({
                     )}
                 </div>
 
-                {type?.requires_validation && (
-                    <fieldset>
-                        <legend className="mb-[5px] text-xs font-semibold text-ink-2">Validation requise pour ce type</legend>
-                        <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-ink">
-                            <label className="flex items-center gap-2">
-                                <input type="radio" name="deposit-status" className="accent-or" checked={submitNow} onChange={() => setSubmitNow(true)} />
-                                Soumettre à validation (En attente)
-                            </label>
-                            <label className="flex items-center gap-2">
-                                <input type="radio" name="deposit-status" className="accent-or" checked={!submitNow} onChange={() => setSubmitNow(false)} />
-                                Garder en brouillon
-                            </label>
-                        </div>
-                    </fieldset>
+                {type && (
+                    <section aria-label="Transmission pour validation" className="rounded-[10px] border border-line-soft px-3 py-2.5">
+                        <h3 className="mb-1 flex items-center gap-1.5 text-xs font-bold text-ink">
+                            <Stamp aria-hidden="true" className="size-3.5 text-or-brun" /> Transmission pour validation
+                        </h3>
+                        {type.requires_validation ? (
+                            <>
+                                <p className="text-[12.5px] text-ink-2">
+                                    Ce type suit le circuit <b className="font-semibold text-ink">« {type.circuit?.name ?? 'Validation standard'} »</b>
+                                    {type.circuit?.steps.length ? ` : ${type.circuit.steps.map((label, i) => `${i + 1}. ${label}`).join(' → ')}` : ''}. Le document est
+                                    transmis automatiquement aux valideurs de la première étape ; personne ne valide son propre dépôt.
+                                </p>
+                                <label className="mt-2 flex items-center gap-2 text-[13px] text-ink">
+                                    <input type="checkbox" className="accent-or" checked={!submitNow} onChange={(event) => setSubmitNow(!event.target.checked)} />
+                                    Garder en brouillon (transmettre plus tard)
+                                </label>
+                            </>
+                        ) : (
+                            <p className="text-[12.5px] text-ink-2">Aucune validation pour ce type : le document est classé directement.</p>
+                        )}
+                    </section>
+                )}
+
+                {canShare && (
+                    <section aria-label="Partage avec des collaborateurs" className="rounded-[10px] border border-line-soft px-3 py-2.5">
+                        <h3 className="mb-1 flex items-center gap-1.5 text-xs font-bold text-ink">
+                            <Share2 aria-hidden="true" className="size-3.5 text-or-brun" /> Partager avec des collaborateurs <span className="font-normal text-ink-3">(facultatif)</span>
+                        </h3>
+                        <p className="mb-2 text-[12px] text-ink-3">
+                            Consultation seule, pour les collaborateurs choisis. Le partage ne transmet pas le document pour validation et ne donne aucun droit de modification.
+                        </p>
+                        <RecipientPicker value={shareWith} onChange={setShareWith} enabled={preset !== null} />
+                    </section>
                 )}
 
                 <div className="grid gap-[5px] rounded-[10px] bg-naturel px-3 py-2.5 text-[12.5px]">

@@ -5,6 +5,7 @@ import type { ExplorerDocument, MetadataPayload } from '@/api/explorer';
 import { FormAlert } from '@/components/form/FormAlert';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { useCurrentUser } from '@/features/auth/useAuth';
 
 const inputClass =
     'h-[38px] w-full rounded-[9px] border border-line bg-white px-3 text-[13.5px] placeholder:text-ink-3 focus:border-or focus:shadow-[0_0_0_3px_rgba(201,162,39,0.14)] focus:outline-none';
@@ -26,6 +27,9 @@ export function MetadataDialog({
     onSubmit: (payload: MetadataPayload) => void;
     onClose: () => void;
 }) {
+    // Exemple du champ Tiers : le nom de l'organisation connectée (Paramètres › Identité).
+    const { data: me } = useCurrentUser();
+    const orgName = me?.company?.short_name || me?.company?.name || '';
     const [form, setForm] = useState<MetadataPayload>({ document_date: '', tiers: '', label: '', amount: '' });
 
     useEffect(() => {
@@ -75,7 +79,7 @@ export function MetadataDialog({
                 </label>
                 <label className="text-xs font-semibold text-ink-2">
                     Tiers
-                    <input className={`${inputClass} mt-1`} value={form.tiers} maxLength={120} placeholder="ex. Orange CI" onChange={(e) => set({ tiers: e.target.value })} />
+                    <input className={`${inputClass} mt-1`} value={form.tiers} maxLength={120} placeholder={orgName ? `ex. ${orgName}` : 'Nom du tiers'} onChange={(e) => set({ tiers: e.target.value })} />
                 </label>
                 <label className="text-xs font-semibold text-ink-2">
                     Libellé
