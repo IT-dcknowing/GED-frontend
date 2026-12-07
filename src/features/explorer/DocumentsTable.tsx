@@ -16,11 +16,13 @@ const EXT_TONE: Record<string, string> = {
     csv: 'bg-ok-bg text-ok',
 };
 
-export function FileBadge({ extension }: { extension: string }) {
+export function FileBadge({ extension, size = 'sm' }: { extension: string; size?: 'sm' | 'lg' }) {
+    const box = size === 'lg' ? 'h-[46px] w-[38px] rounded-[6px] text-[10.5px]' : 'h-[30px] w-[26px] rounded-[4px] text-[8px]';
+
     return (
         <span
             aria-hidden="true"
-            className={`flex h-[30px] w-[26px] shrink-0 items-center justify-center rounded-[4px] text-[8px] font-bold uppercase ${EXT_TONE[extension] ?? 'bg-[#f1ede2] text-[#5f5949]'}`}
+            className={`flex shrink-0 items-center justify-center font-bold uppercase ${box} ${EXT_TONE[extension] ?? 'bg-[#f1ede2] text-[#5f5949]'}`}
         >
             {extension.slice(0, 4)}
         </span>

@@ -1,4 +1,4 @@
-import { ArrowRightLeft, ChevronRight, Folder, FolderPlus, Inbox, Pencil, Search, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, ArrowRightLeft, ChevronRight, Folder, FolderPlus, LayoutGrid, List, Pencil, Search, Trash2, Upload, Users } from 'lucide-react';
 
 import { useEffect, useMemo, useState, type DragEvent } from 'react';
 import { useSearchParams } from 'react-router';
@@ -11,14 +11,13 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/Toast';
 import { BulkBar, BulkResultDialog, BulkTrashDialog, ZipDialog } from '@/features/explorer/BulkDialogs';
 import { isEnterprise, useCurrentUser } from '@/features/auth/useAuth';
-import { ClientList } from '@/features/explorer/ClientList';
 import { DepositDialog, type DepositPreset } from '@/features/explorer/DepositDialog';
 import { DocumentDetail } from '@/features/explorer/DocumentDetail';
 import { DocumentsTable } from '@/features/explorer/DocumentsTable';
 import { DocumentViewer } from '@/features/explorer/DocumentViewer';
+import { ClientCard, DocumentsGrid, FolderCard, GRID } from '@/features/explorer/ExplorerCards';
 import { FolderNameDialog, PickFolderDialog, type NameRequest, type PickRequest } from '@/features/explorer/FolderDialogs';
 import { FolderMenu, type FolderAction } from '@/features/explorer/FolderMenu';
-import { FolderTree } from '@/features/explorer/FolderTree';
 import { DeleteDocumentDialog, TrashDialog } from '@/features/explorer/TrashDialogs';
 import { ancestors, buildIndex, height } from '@/features/explorer/tree';
 import { useAddVersion, useBulkAction, useUpdateMetadata, useExplorerClients, useFolderDocuments, useFolderMutations, useMoveDocument, useSearchDocuments, useTrashMutations, useTree } from '@/features/explorer/useExplorer';
@@ -37,10 +36,35 @@ function errorText(error: unknown): string {
     return fields ? Object.values(fields)[0]! : apiErrorMessage(error);
 }
 
+const normalize = (value: string) =>
+    value
+        .normalize('NFD')
+        .replace(/[̀-ͯ]/g, '')
+        .toLowerCase();
+
+/** Affichage des documents : en cartes (par défaut) ou en liste détaillée ; mémorisé sur le poste. */
+type View = 'cartes' | 'liste';
+const VIEW_KEY = 'ged.explorer.view';
+
+/** Emplacement ouvert : client (Espace Clients) et dossier ; null pour la racine. */
+type Place = { clientId: number | null; folderId: number | null };
+
+function SectionTitle({ children, count }: { children: string; count?: number }) {
+    return (
+        <h3 className="mb-2.5 flex items-center gap-2 text-[11px] font-bold tracking-[1px] text-ink-3 uppercase">
+            {children}
+            {count !== undefined && <span className="rounded-full bg-[#f1ede2] px-[7px] py-px text-[10.5px] tracking-normal text-[#5f5949] tabular-nums">{count}</span>}
+        </h3>
+    );
+}
+
 /**
- * Explorateur documentaire (maquette du module documents, adaptée aux couleurs de l'application).
- * Deux onglets : Espace Clients (liste des clients, arborescence du client, contenu) et Espace
- * Cabinet (gestion interne). Fiche du document à droite, visionneuse plein écran, dépôt guidé.
+ * Explorateur documentaire (série 2, point 19) : à la manière d'un explorateur de fichiers. Plus
+ * d'arborescence latérale : la zone principale présente les dossiers en cartes (puis les clients,
+ * dans l'Espace Clients), le contenu s'ouvre d'un clic, avec un fil d'Ariane, un bouton retour et
+ * une recherche dans les dossiers et les documents. Les documents s'affichent en cartes ou en
+ * liste ; fiche du document à droite, visionneuse plein écran, dépôt guidé. Ce que montre
+ * l'explorateur vient du serveur, qui applique les habilitations et la confidentialité.
  */
 export function ExplorerPage() {
     const toast = useToast();
@@ -60,7 +84,9 @@ export function ExplorerPage() {
     const [pendingDocument, setPendingDocument] = useState<number | null>(() => paramId('document'));
     const [clientId, setClientId] = useState<number | null>(() => paramId('client'));
     const [folderId, setFolderId] = useState<number | null>(() => paramId('folder'));
-    const [expanded, setExpanded] = useState<Set<number>>(new Set());
+    // Emplacements précédents (bouton « Retour »), comme dans un explorateur de fichiers.
+    const [history, setHistory] = useState<Place[]>([]);
+    const [view, setView] = useState<View>(() => (window.localStorage.getItem(VIEW_KEY) === 'liste' ? 'liste' : 'cartes'));
     const [selected, setSelected] = useState<ExplorerDocument | null>(null);
     const [viewing, setViewing] = useState<ExplorerDocument | null>(null);
     const [query, setQuery] = useState('');
@@ -89,19 +115,16 @@ export function ExplorerPage() {
     const [bulkResult, setBulkResult] = useState<BulkResult | null>(null);
     const bulk = useBulkAction();
 
-    useEffect(() => {
-        if (clientId === null && clients.length > 0) setClientId(clients[0]!.id);
-    }, [clients, clientId]);
-
     const tree = useTree(space, space === 'client' ? clientId : null);
     const index = useMemo(() => buildIndex(tree.data?.folders ?? []), [tree.data]);
     const meta = tree.data?.meta;
     const folder = folderId !== null ? index.byId.get(folderId) : undefined;
     const roots = index.children.get(null) ?? [];
-    // L'Espace Clients s'ouvre sur le dossier du client : sa racine est le dossier client lui-même.
-    const clientRoot = space === 'client' ? roots[0] : undefined;
+    // L'Espace Clients s'ouvre sur la liste des clients ; un client ouvert a pour racine son dossier.
+    const clientRoot = space === 'client' && clientId !== null ? roots[0] : undefined;
     const current = folder ?? clientRoot;
-    const children = current ? (index.children.get(current.id) ?? []) : roots;
+    const children = current ? (index.children.get(current.id) ?? []) : space === 'cabinet' ? roots : [];
+    const atClients = space === 'client' && clientId === null;
 
     const documents = useFolderDocuments(current && current.kind !== 'client' ? current.id : null);
 
@@ -120,49 +143,42 @@ export function ExplorerPage() {
     const trashMutations = useTrashMutations();
     const addVersion = useAddVersion();
 
-    // Ouverture d'un client : on déplie 00_PERMANENT et l'exercice le plus récent.
-    useEffect(() => {
-        if (!tree.data) return;
-        setExpanded((prev) => {
-            const next = new Set(prev);
-            tree.data.folders.filter((f) => f.kind === 'client' || f.kind === 'permanent').forEach((f) => next.add(f.id));
-            // Comme la maquette : l'exercice le plus récent et ses pièces comptables sont dépliés.
-            // Dossier demandé dans l'adresse : ses parents sont dépliés.
-            if (folderId !== null) {
-                let parent = tree.data.folders.find((f) => f.id === folderId)?.parent_id ?? null;
-                while (parent !== null) {
-                    next.add(parent);
-                    parent = tree.data.folders.find((f) => f.id === parent)?.parent_id ?? null;
-                }
-            }
-            const year = tree.data.folders.find((f) => f.kind === 'exercise');
-            if (year) {
-                next.add(year.id);
-                const pieces = tree.data.folders.find((f) => f.parent_id === year.id && f.model_key === 'ex/pc');
-                if (pieces) next.add(pieces.id);
-            }
-
-            return next;
-        });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [tree.data]);
-
-    const open = (id: number | null) => {
-        setFolderId(id);
+    const reset = () => {
         setSelected(null);
         setChecked(new Set());
         setQuery('');
-        if (id !== null) {
-            setExpanded((prev) => new Set([...prev, ...ancestors(index, id).map((f) => f.id)]));
-        }
+    };
+
+    /** Ouvre un emplacement ; l'emplacement quitté rejoint l'historique du bouton « Retour ». */
+    const go = (next: Place) => {
+        if (next.clientId === clientId && next.folderId === folderId) return reset();
+        setHistory((prev) => [...prev, { clientId, folderId }].slice(-50));
+        setClientId(next.clientId);
+        setFolderId(next.folderId);
+        reset();
+    };
+
+    const open = (id: number | null) => go({ clientId, folderId: id });
+
+    const back = () => {
+        const previous = history[history.length - 1];
+        if (!previous) return;
+        setHistory((prev) => prev.slice(0, -1));
+        setClientId(previous.clientId);
+        setFolderId(previous.folderId);
+        reset();
     };
 
     const switchSpace = (next: Space) => {
         setSpace(next);
         setFolderId(null);
-        setSelected(null);
-        setChecked(new Set());
-        setQuery('');
+        setHistory([]);
+        reset();
+    };
+
+    const changeView = (next: View) => {
+        setView(next);
+        window.localStorage.setItem(VIEW_KEY, next);
     };
 
     const startDeposit = (files: File[] = [], target: ExplorerFolder | undefined = current) =>
@@ -226,7 +242,6 @@ export function ExplorerPage() {
 
         if (nameRequest.mode === 'create') {
             const parentId = nameRequest.folderId;
-            if (parentId !== null) setExpanded((prev) => new Set([...prev, parentId]));
             mutations.create.mutate({ parentId, name }, { onSuccess: () => done(parentId === null ? 'Rubrique créée' : 'Dossier créé'), onError });
         } else if (nameRequest.folderId !== null) {
             mutations.rename.mutate({ id: nameRequest.folderId, name }, { onSuccess: () => done('Dossier renommé'), onError });
@@ -274,7 +289,8 @@ export function ExplorerPage() {
         });
     };
 
-    const listed = (query.trim().length >= 2 ? search.data : documents.data) ?? [];
+    const searching = query.trim().length >= 2;
+    const listed = (searching ? search.data : documents.data) ?? [];
     const checkedDocs = listed.filter((d) => checked.has(d.id));
     const bulkCan = {
         download: checkedDocs.some((d) => d.can.download),
@@ -318,13 +334,32 @@ export function ExplorerPage() {
         if (event.dataTransfer.files.length) startDeposit(Array.from(event.dataTransfer.files));
     };
 
-    const folderPath = (id: number) => [space === 'cabinet' ? internalLabel : null, ...ancestors(index, id).map(folderLabel)].filter(Boolean).join(' › ');
-    const searching = query.trim().length >= 2;
+    const spaceLabel = space === 'client' ? 'Espace Clients' : internalLabel;
+    /** Emplacement d'un document ; hors de l'arborescence chargée (recherche dans tous les clients) : son client. */
+    const folderPath = (id: number, doc?: ExplorerDocument | null) =>
+        index.byId.has(id)
+            ? [spaceLabel, ...ancestors(index, id).map((f) => (f.kind === 'client' ? (client?.name ?? f.name) : folderLabel(f)))].join(' › ')
+            : [spaceLabel, doc?.client?.name].filter(Boolean).join(' › ');
     const total = current ? (index.total.get(current.id) ?? 0) : roots.reduce((n, r) => n + (index.total.get(r.id) ?? 0), 0);
     const empty = current ? total === 0 && children.length === 0 : false;
     const canUpload = meta?.can_upload ?? false;
     const crumbs = current ? ancestors(index, current.id) : [];
-    const title = current ? (current.kind === 'client' ? (client?.name ?? current.name) : folderLabel(current)) : internalLabel;
+    const title = current ? (current.kind === 'client' ? (client?.name ?? current.name) : folderLabel(current)) : spaceLabel;
+    const loadingTree = (tree.isPending && (space === 'cabinet' || clientId !== null)) || (space === 'client' && clientsQuery.isPending);
+
+    // Recherche dans les dossiers de l'arborescence chargée (déjà limitée par le serveur au périmètre du compte).
+    const term = normalize(query.trim());
+    const folderMatches = searching
+        ? [...index.byId.values()].filter((f) => f.kind !== 'client' && normalize(`${folderLabel(f)} ${f.name}`).includes(term)).slice(0, 24)
+        : [];
+    const clientMatches = searching && atClients ? clients.filter((c) => normalize(`${c.name} ${c.code}`).includes(term)) : [];
+
+    /** Document trouvé hors du client ouvert : on ouvre son dossier, sa fiche s'affiche. */
+    const selectDocument = (doc: ExplorerDocument) => {
+        if (index.byId.has(doc.folder_id)) return setSelected(doc);
+        go({ clientId: doc.client?.id ?? clientId, folderId: doc.folder_id });
+        setPendingDocument(doc.id);
+    };
 
     let banner: { tone: 'gold' | 'red' | 'grey'; text: string } | null = null;
     if (current?.kind === 'client') banner = { tone: 'gold', text: 'Arborescence générée depuis le modèle du cabinet. Vous pouvez ajouter vos propres sous-dossiers dans chaque rubrique.' };
@@ -338,6 +373,47 @@ export function ExplorerPage() {
 
     const listError = clientsQuery.isError ? clientsQuery.error : tree.isError ? tree.error : null;
 
+    const folderCard = (child: ExplorerFolder, path?: string) => {
+        const count = index.total.get(child.id) ?? 0;
+        const kids = (index.children.get(child.id) ?? []).length;
+
+        return (
+            <FolderCard
+                key={child.id}
+                folder={child}
+                subfolders={kids}
+                documents={count}
+                path={path}
+                onOpen={() => open(child.id)}
+                menu={<FolderMenu folder={child} canUpload={canUpload} empty={count === 0 && kids === 0} onAction={(action) => onFolderAction(child, action)} />}
+            />
+        );
+    };
+
+    const documentsView = (list: ExplorerDocument[], withPaths: boolean) =>
+        view === 'cartes' ? (
+            <DocumentsGrid
+                documents={list}
+                selectedId={selected?.id ?? null}
+                checked={checked}
+                onCheck={onCheck}
+                paths={withPaths ? (doc) => folderPath(doc.folder_id, doc) : undefined}
+                onSelect={selectDocument}
+                onView={setViewing}
+            />
+        ) : (
+            <DocumentsTable
+                documents={list}
+                checked={checked}
+                onCheck={onCheck}
+                selectedId={selected?.id ?? null}
+                compact={selected !== null}
+                folderLabels={withPaths ? new Map(list.map((d) => [d.folder_id, folderPath(d.folder_id, d)])) : undefined}
+                onSelect={selectDocument}
+                onView={setViewing}
+            />
+        );
+
     return (
         <div>
             <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
@@ -345,22 +421,11 @@ export function ExplorerPage() {
                     <h1 className="text-[21px] font-extrabold tracking-[-0.2px]">Explorateur documentaire</h1>
                     <p className="mt-[3px] max-w-[640px] text-[13px] text-ink-2">Dossiers des clients et gestion interne du cabinet, dépôt guidé et classement.</p>
                 </div>
-                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-                <Button variant="secondary" onClick={() => { setTrashError(null); setTrashOpen(true); }} icon={<Trash2 aria-hidden="true" className="size-4" />}>
-                    Corbeille
-                </Button>
-                <div className="relative w-full sm:w-80">
-                    <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-[11px] size-[14px] -translate-y-1/2 text-ink-3" />
-                    <input
-                        type="search"
-                        value={query}
-                        onChange={(event) => { setQuery(event.target.value); setSelected(null); setChecked(new Set()); }}
-                        placeholder={space === 'client' ? 'Rechercher dans le dossier du client' : `Rechercher dans l'${internalLabel}`}
-                        aria-label="Rechercher un document"
-                        className="h-[38px] w-full rounded-[9px] border border-line bg-white pr-3 pl-[34px] text-[13.5px] placeholder:text-ink-3 focus:border-or focus:shadow-[0_0_0_3px_rgba(201,162,39,0.14)] focus:outline-none"
-                    />
-                </div>
-                </div>
+                {!atClients && (
+                    <Button variant="secondary" onClick={() => { setTrashError(null); setTrashOpen(true); }} icon={<Trash2 aria-hidden="true" className="size-4" />}>
+                        Corbeille
+                    </Button>
+                )}
             </div>
 
             <div role="tablist" aria-label="Espaces" className="mb-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line">
@@ -394,40 +459,80 @@ export function ExplorerPage() {
                     <p className="mx-auto mt-1 max-w-md text-[12.5px] text-ink-2">Les dossiers apparaissent ici dès qu'un client est créé dans le module Clients et rattaché à votre département.</p>
                 </div>
             ) : (
-                <div className={`${card} grid min-h-[620px] overflow-hidden lg:h-[calc(100vh-250px)] ${space === 'client' ? 'lg:grid-cols-[230px_270px_minmax(0,1fr)]' : 'lg:grid-cols-[280px_minmax(0,1fr)]'}`}>
-                    {space === 'client' && (
-                        <section aria-label="Clients" className="flex min-h-0 flex-col border-b border-line-soft lg:border-r lg:border-b-0">
-                            <p className="px-3 pt-3.5 text-[11px] font-bold tracking-[1px] text-ink-3 uppercase">Espace Clients</p>
-                            {clientsQuery.isPending ? (
-                                <p className="px-3 py-6 text-[12.5px] text-ink-3" role="status">Chargement des clients</p>
-                            ) : (
-                                <ClientList clients={clients} selectedId={clientId} onSelect={(id) => { setClientId(id); setFolderId(null); setSelected(null); setQuery(''); setChecked(new Set()); }} />
-                            )}
-                        </section>
-                    )}
+                <div className={`${card} flex min-h-[620px] flex-col overflow-hidden lg:h-[calc(100vh-250px)] xl:flex-row`}>
+                    <section aria-label="Contenu de l'explorateur" className="flex min-h-0 min-w-0 flex-1 flex-col">
+                        <div className="flex flex-wrap items-center gap-2 border-b border-line-soft bg-[#fffefa] px-4 py-2.5">
+                            <button
+                                type="button"
+                                onClick={back}
+                                disabled={history.length === 0}
+                                aria-label="Retour au dossier précédent"
+                                title="Retour"
+                                className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-white text-ink-2 hover:border-or hover:text-or-brun disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:text-ink-2"
+                            >
+                                <ArrowLeft aria-hidden="true" className="size-4" />
+                            </button>
+                            <nav aria-label="Fil du dossier" className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5 text-[12.5px] text-ink-3">
+                                <button
+                                    type="button"
+                                    onClick={() => go({ clientId: space === 'client' ? null : clientId, folderId: null })}
+                                    aria-current={!current && !searching ? 'page' : undefined}
+                                    className={`rounded px-1.5 py-0.5 hover:bg-sable hover:text-ink ${!current ? 'font-bold text-ebene' : ''}`}
+                                >
+                                    {spaceLabel}
+                                </button>
+                                {crumbs.map((f, i) => {
+                                    const last = i === crumbs.length - 1;
 
-                    <section aria-label="Dossiers" className="min-h-0 overflow-y-auto border-b border-line-soft bg-[#fffefa] pb-4 lg:border-r lg:border-b-0">
-                        <div className="border-b border-line-soft px-3.5 py-3">
-                            <p className="text-[14px] leading-tight font-bold text-ebene">{space === 'client' ? (client?.name ?? 'Client') : internalLabel}</p>
-                            <p className="text-[12px] text-ink-3">{space === 'client' ? client?.code : 'Gestion interne du cabinet'}</p>
+                                    return (
+                                        <span key={f.id} className="flex min-w-0 items-center gap-0.5">
+                                            <ChevronRight aria-hidden="true" className="size-3 shrink-0 text-contour" />
+                                            <button
+                                                type="button"
+                                                onClick={() => open(f.kind === 'client' ? null : f.id)}
+                                                aria-current={last && !searching ? 'page' : undefined}
+                                                className={`truncate rounded px-1.5 py-0.5 hover:bg-sable hover:text-ink ${last ? 'font-bold text-ebene' : ''}`}
+                                            >
+                                                {f.kind === 'client' ? (client?.name ?? f.name) : folderLabel(f)}
+                                            </button>
+                                        </span>
+                                    );
+                                })}
+                            </nav>
+                            <div className="relative w-full sm:w-72">
+                                <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-[11px] size-[14px] -translate-y-1/2 text-ink-3" />
+                                <input
+                                    type="search"
+                                    value={query}
+                                    onChange={(event) => { setQuery(event.target.value); setSelected(null); setChecked(new Set()); }}
+                                    placeholder={atClients ? 'Rechercher un client ou un document' : `Rechercher dans ${current ? `« ${title} »` : `l'${internalLabel}`}`}
+                                    aria-label="Rechercher des dossiers et des documents"
+                                    className="h-8 w-full rounded-[8px] border border-line bg-white pr-3 pl-[32px] text-[13px] placeholder:text-ink-3 focus:border-or focus:shadow-[0_0_0_3px_rgba(201,162,39,0.14)] focus:outline-none"
+                                />
+                            </div>
+                            <div role="group" aria-label="Affichage des documents" className="flex rounded-lg border border-line bg-white p-0.5">
+                                {(
+                                    [
+                                        ['cartes', 'Afficher en cartes', LayoutGrid],
+                                        ['liste', 'Afficher en liste', List],
+                                    ] as const
+                                ).map(([key, label, Icon]) => (
+                                    <button
+                                        key={key}
+                                        type="button"
+                                        aria-label={label}
+                                        aria-pressed={view === key}
+                                        title={label}
+                                        onClick={() => changeView(key)}
+                                        className={`inline-flex size-7 items-center justify-center rounded-md ${view === key ? 'bg-ebene text-or-clair' : 'text-ink-3 hover:text-ink'}`}
+                                    >
+                                        <Icon aria-hidden="true" className="size-3.5" />
+                                    </button>
+                                ))}
+                            </div>
                         </div>
-                        {(tree.isPending && (space === 'cabinet' || clientId !== null)) || (space === 'client' && clientsQuery.isPending) ? (
-                            <p className="px-4 py-6 text-[12.5px] text-ink-3" role="status">Chargement des dossiers</p>
-                        ) : (
-                            <FolderTree
-                                index={index}
-                                selectedId={current?.id ?? null}
-                                expanded={expanded}
-                                canUpload={canUpload}
-                                onToggle={(id) => setExpanded((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; })}
-                                onSelect={open}
-                                onAction={onFolderAction}
-                            />
-                        )}
-                    </section>
 
-                    <div className="flex min-h-0 min-w-0 flex-col xl:flex-row">
-                        <section aria-label="Contenu du dossier" className="min-h-0 min-w-0 flex-1 overflow-y-auto px-5 pt-4 pb-8">
+                        <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-8">
                             {checkedDocs.length > 0 && (
                                 <BulkBar
                                     count={checkedDocs.length}
@@ -439,54 +544,75 @@ export function ExplorerPage() {
                                     onClear={() => setChecked(new Set())}
                                 />
                             )}
-                            {space === 'client' && !current && !searching ? (
-                                <p className="py-10 text-center text-[13px] text-ink-3" role="status">
-                                    {clientsQuery.isPending || tree.isPending ? 'Chargement du dossier du client' : 'Choisissez un client dans la liste.'}
-                                </p>
-                            ) : searching ? (
+
+                            {searching ? (
                                 <>
-                                    <p className="text-[12.5px] text-ink-3">Recherche</p>
-                                    <div className="mt-1.5 mb-3.5 flex items-end gap-3">
+                                    <div className="mb-4 flex items-end gap-3">
                                         <h2 className="text-[19px] font-extrabold">« {query.trim()} »</h2>
-                                        <span className="text-[13px] text-ink-3">{search.data ? `${search.data.length} résultat${search.data.length > 1 ? 's' : ''}` : ''}</span>
+                                        <span className="text-[13px] text-ink-3">Dossiers et documents de « {current ? title : spaceLabel} »</span>
                                     </div>
-                                    {search.data && search.data.length > 0 ? (
-                                        <DocumentsTable
-                                            checked={checked}
-                                            onCheck={onCheck}
-                                            documents={search.data}
-                                            selectedId={selected?.id ?? null}
-                                            compact={selected !== null}
-                                            folderLabels={new Map(search.data.map((d) => [d.folder_id, ancestors(index, d.folder_id).map(folderLabel).join(' › ')]))}
-                                            onSelect={setSelected}
-                                            onView={setViewing}
-                                        />
-                                    ) : (
-                                        search.data && <p className={`${card} p-8 text-center text-[13px] text-ink-3`}>Aucun document ne correspond.</p>
+                                    {clientMatches.length > 0 && (
+                                        <section aria-label="Clients trouvés" className="mb-5">
+                                            <SectionTitle count={clientMatches.length}>Clients</SectionTitle>
+                                            <ul className={GRID}>
+                                                {clientMatches.map((c) => (
+                                                    <ClientCard key={c.id} client={c} onOpen={() => go({ clientId: c.id, folderId: null })} />
+                                                ))}
+                                            </ul>
+                                        </section>
                                     )}
+                                    {folderMatches.length > 0 && (
+                                        <section aria-label="Dossiers trouvés" className="mb-5">
+                                            <SectionTitle count={folderMatches.length}>Dossiers</SectionTitle>
+                                            <ul className={GRID}>{folderMatches.map((f) => folderCard(f, f.parent_id !== null ? folderPath(f.parent_id) : spaceLabel))}</ul>
+                                        </section>
+                                    )}
+                                    <section aria-label="Documents trouvés">
+                                        <SectionTitle count={search.data?.length}>Documents</SectionTitle>
+                                        {search.data && search.data.length > 0
+                                            ? documentsView(search.data, true)
+                                            : search.data && (
+                                                  <p className="rounded-xl border border-dashed border-line p-6 text-center text-[13px] text-ink-3">
+                                                      {folderMatches.length + clientMatches.length > 0 ? 'Aucun document ne correspond.' : 'Aucun dossier ni document ne correspond.'}
+                                                  </p>
+                                              )}
+                                        {!search.data && <p className="py-4 text-[12.5px] text-ink-3" role="status">Recherche en cours</p>}
+                                    </section>
                                 </>
+                            ) : atClients ? (
+                                <>
+                                    <div className="mb-4 flex items-center gap-3">
+                                        <span aria-hidden="true" className="flex size-11 items-center justify-center rounded-[11px] bg-ebene text-or-clair">
+                                            <Users className="size-5" />
+                                        </span>
+                                        <div>
+                                            <h2 className="text-[19px] font-extrabold tracking-[-0.2px]">Espace Clients</h2>
+                                            <p className="text-[13px] text-ink-3">{clientsQuery.isPending ? 'Chargement des clients' : `${clients.length} client${clients.length > 1 ? 's' : ''} dans votre périmètre`}</p>
+                                        </div>
+                                    </div>
+                                    <ul aria-label="Clients" className={GRID}>
+                                        {clients.map((c) => (
+                                            <ClientCard key={c.id} client={c} onOpen={() => go({ clientId: c.id, folderId: null })} />
+                                        ))}
+                                    </ul>
+                                </>
+                            ) : loadingTree ? (
+                                <p className="py-10 text-center text-[13px] text-ink-3" role="status">
+                                    Chargement des dossiers
+                                </p>
                             ) : (
                                 <>
-                                    <nav aria-label="Fil du dossier" className="flex flex-wrap items-center gap-1 text-[12.5px] text-ink-3">
-                                        {space === 'cabinet' && (
-                                            <button type="button" onClick={() => open(null)} className="rounded px-1 hover:bg-sable hover:text-ink">{internalLabel}</button>
-                                        )}
-                                        {crumbs.map((f, i) => (
-                                            <span key={f.id} className="flex items-center gap-1">
-                                                {(i > 0 || space === 'cabinet') && <ChevronRight aria-hidden="true" className="size-3 text-contour" />}
-                                                <button type="button" onClick={() => open(f.kind === 'client' ? null : f.id)} className="rounded px-1 hover:bg-sable hover:text-ink">
-                                                    {f.kind === 'client' ? (client?.name ?? f.name) : folderLabel(f)}
-                                                </button>
-                                            </span>
-                                        ))}
-                                    </nav>
-
-                                    <div className="mt-1.5 mb-3.5 flex flex-wrap items-end gap-3">
+                                    <div className="mb-3.5 flex flex-wrap items-start gap-3">
+                                        <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-[11px] bg-sable text-or">
+                                            <Folder className="size-[22px]" strokeWidth={1.8} />
+                                        </span>
                                         <div className="min-w-0">
-                                            <h2 className="text-[19px] font-extrabold tracking-[-0.2px] break-words">{title}</h2>
-                                            <p className="text-[13px] text-ink-3">
+                                            <p className="text-[11px] font-bold tracking-[1px] text-ink-3 uppercase">Dossier ouvert</p>
+                                            <h2 className="text-[19px] leading-tight font-extrabold tracking-[-0.2px] break-words">{title}</h2>
+                                            <p className="text-[12.5px] text-ink-3">
+                                                {children.length > 0 && `${children.length} dossier${children.length > 1 ? 's' : ''} · `}
                                                 {total} document{total > 1 ? 's' : ''}
-                                                {current?.kind === 'client' ? ' au total' : ''}
+                                                {current?.kind === 'client' || !current ? ' au total' : ''}
                                             </p>
                                         </div>
                                         <div className="ml-auto flex flex-wrap gap-2">
@@ -546,29 +672,10 @@ export function ExplorerPage() {
                                     )}
 
                                     {children.length > 0 && (
-                                        <div className="mb-4 grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-2.5">
-                                            {children.map((child) => {
-                                                const Icon = child.kind === 'inbox' ? Inbox : Folder;
-                                                const count = index.total.get(child.id) ?? 0;
-
-                                                return (
-                                                    <div key={child.id} className={`group relative flex items-center gap-2.5 rounded-[10px] border bg-white p-3 hover:border-or ${child.custom ? 'border-dashed border-contour' : 'border-line'}`}>
-                                                        <Icon aria-hidden="true" className={`size-[18px] shrink-0 ${child.kind === 'inbox' ? 'text-or-brun' : 'text-or'}`} />
-                                                        <button type="button" onClick={() => open(child.id)} className="min-w-0 flex-1 text-left">
-                                                            <span className="block truncate text-[13px] leading-tight font-semibold text-ebene">{folderLabel(child)}</span>
-                                                            <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-ink-3">
-                                                                {count} doc.
-                                                                {(child.restricted || child.access_level === 'restreint') && <span className="rounded-full bg-danger-bg px-1.5 text-[10.5px] font-semibold text-danger">Restreint</span>}
-                                                                {child.custom && <span className="rounded-full bg-[#f1ede2] px-1.5 text-[10.5px] font-semibold text-[#5f5949]">Ajouté</span>}
-                                                            </span>
-                                                        </button>
-                                                        <span className="absolute top-1.5 right-1.5 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
-                                                            <FolderMenu folder={child} canUpload={canUpload} empty={count === 0 && (index.children.get(child.id) ?? []).length === 0} onAction={(action) => onFolderAction(child, action)} />
-                                                        </span>
-                                                    </div>
-                                                );
-                                            })}
-                                        </div>
+                                        <section aria-label="Dossiers" className="mb-5">
+                                            <SectionTitle count={children.length}>Dossiers</SectionTitle>
+                                            <ul className={GRID}>{children.map((child) => folderCard(child))}</ul>
+                                        </section>
                                     )}
 
                                     {current?.accepts_documents && canUpload && (
@@ -578,48 +685,56 @@ export function ExplorerPage() {
                                             onDragOver={(event) => { event.preventDefault(); setOver(true); }}
                                             onDragLeave={() => setOver(false)}
                                             onDrop={onDrop}
-                                            className={`mb-3.5 block w-full rounded-[10px] border-[1.5px] border-dashed p-3.5 text-center text-[13px] ${over ? 'border-or bg-sable text-or-brun' : 'border-contour bg-[#fffefa] text-ink-2'}`}
+                                            className={`mb-4 block w-full rounded-[10px] border-[1.5px] border-dashed p-3.5 text-center text-[13px] ${over ? 'border-or bg-sable text-or-brun' : 'border-contour bg-[#fffefa] text-ink-2'}`}
                                         >
                                             <Upload aria-hidden="true" className="mr-1 inline size-3.5 align-[-2px]" />
                                             <b className="text-ink">Glissez vos fichiers ici</b> ou cliquez pour déposer dans « {folderLabel(current)} ». Renommage automatique à l'import.
                                         </button>
                                     )}
 
-                                    {documents.isError && <FormAlert tone="error">{apiErrorMessage(documents.error)}</FormAlert>}
-                                    {documents.isLoading && (
-                                        <p className="py-6 text-center text-[12.5px] text-ink-3" role="status">
-                                            Chargement des documents
-                                        </p>
+                                    {current && current.kind !== 'client' && (
+                                        <section aria-label="Documents du dossier">
+                                            <SectionTitle count={documents.data?.length}>Documents</SectionTitle>
+                                            {documents.isError && <FormAlert tone="error">{apiErrorMessage(documents.error)}</FormAlert>}
+                                            {documents.isLoading && (
+                                                <p className="py-6 text-center text-[12.5px] text-ink-3" role="status">
+                                                    Chargement des documents
+                                                </p>
+                                            )}
+                                            {documents.data && documents.data.length > 0 && documentsView(documents.data, false)}
+                                            {documents.data && documents.data.length === 0 && (
+                                                <p className="rounded-xl border border-dashed border-line p-6 text-center text-[13px] text-ink-3">
+                                                    {children.length > 0 ? 'Aucun document directement dans ce dossier : ouvrez un sous-dossier.' : 'Aucun document dans ce dossier pour le moment.'}
+                                                </p>
+                                            )}
+                                        </section>
                                     )}
-                                    {documents.data && documents.data.length > 0 && (
-                                        <DocumentsTable documents={documents.data} checked={checked} onCheck={onCheck} selectedId={selected?.id ?? null} compact={selected !== null} onSelect={setSelected} onView={setViewing} />
-                                    )}
-                                    {documents.data && documents.data.length === 0 && children.length === 0 && (
-                                        <p className={`${card} p-8 text-center text-[13px] text-ink-3`}>Aucun document dans ce dossier pour le moment.</p>
+                                    {space === 'cabinet' && !current && roots.length === 0 && (
+                                        <p className="rounded-xl border border-dashed border-line p-6 text-center text-[13px] text-ink-3">Aucun dossier accessible pour le moment.</p>
                                     )}
                                 </>
                             )}
-                        </section>
+                        </div>
+                    </section>
 
-                        {selected && (
-                            <DocumentDetail
-                                document={selected}
-                                folderPath={folderPath(selected.folder_id)}
-                                onClose={() => setSelected(null)}
-                                onView={() => setViewing(selected)}
-                                onMove={moveSelected}
-                                onNewVersion={() => { setVersionError(null); setVersionOf(selected); }}
-                                onReview={() => setReviewing(selected)}
-                                onEdit={() => {
-                                    setEditError(null);
-                                    setEditing(selected);
-                                }}
-                                onDelete={() => { setTrashError(null); setToTrash(selected); }}
-                                onShare={() => setSharing(selected)}
-                                onUpdated={setSelected}
-                            />
-                        )}
-                    </div>
+                    {selected && (
+                        <DocumentDetail
+                            document={selected}
+                            folderPath={folderPath(selected.folder_id, selected)}
+                            onClose={() => setSelected(null)}
+                            onView={() => setViewing(selected)}
+                            onMove={moveSelected}
+                            onNewVersion={() => { setVersionError(null); setVersionOf(selected); }}
+                            onReview={() => setReviewing(selected)}
+                            onEdit={() => {
+                                setEditError(null);
+                                setEditing(selected);
+                            }}
+                            onDelete={() => { setTrashError(null); setToTrash(selected); }}
+                            onShare={() => setSharing(selected)}
+                            onUpdated={setSelected}
+                        />
+                    )}
                 </div>
             )}
 
@@ -726,11 +841,17 @@ export function ExplorerPage() {
                 onClose={() => setDeposit(null)}
                 onDone={(result) => {
                     setDeposit(null);
-                    if (result.space !== space) setSpace(result.space);
-                    if (result.clientId) setClientId(result.clientId);
-                    setFolderId(result.folderId);
-                    setSelected(null);
-                    setQuery('');
+                    const place = { clientId: result.clientId ?? (result.space === 'client' ? clientId : null), folderId: result.folderId };
+                    if (result.space === space) {
+                        go(place);
+                    } else {
+                        // Autre espace : nouvel historique, ouvert directement sur le dossier de dépôt.
+                        setSpace(result.space);
+                        setHistory([]);
+                        setClientId(place.clientId);
+                        setFolderId(place.folderId);
+                        reset();
+                    }
                     toast({ tone: 'success', title: `${result.count} document(s) déposé(s)`, message: 'Rangé(s) et renommé(s) automatiquement.' });
                 }}
             />

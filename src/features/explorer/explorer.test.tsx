@@ -72,6 +72,17 @@ vi.mock('@/api/settings', async (importOriginal) => ({
 const LAZY = { timeout: 10000 };
 const PATH = '/explorateur';
 
+/** Chemin de la rubrique « 01 Achats » du client, de carte en carte. */
+const ACHATS = ['KANGA DISTRIBUTION', 'EX_2026', '01 Pièces comptables', '01 Achats'];
+
+/** Explorateur en cartes (série 2, point 19) : on ouvre le client, puis chaque dossier du chemin. */
+async function openFolder(user: ReturnType<typeof userEvent.setup>, ...path: string[]) {
+    const content = await screen.findByRole('region', { name: "Contenu de l'explorateur" }, LAZY);
+    for (const name of path) {
+        await user.click(await within(content).findByRole('button', { name }, LAZY));
+    }
+}
+
 const USER: CurrentUser = {
     id: 4,
     name: 'Awa Koné',
@@ -132,6 +143,7 @@ const DOC: ExplorerDocument = {
 };
 
 beforeEach(() => {
+    window.localStorage.removeItem('ged.explorer.view');
     vi.mocked(fetchCurrentUser).mockReset().mockResolvedValue(USER);
     vi.mocked(listExplorerClients).mockReset().mockResolvedValue({
         clients: [{ id: 1, code: 'CLI-0042', name: 'KANGA DISTRIBUTION', inbox_count: 2, exercises: [2026] }],
@@ -169,19 +181,52 @@ beforeEach(() => {
 });
 
 describe('Explorateur documentaire', () => {
-    it('présente les deux espaces, les clients et le dossier du client', async () => {
+    it('présente les espaces, les clients en cartes, puis le dossier du client sans arborescence latérale', async () => {
+        const user = userEvent.setup();
         renderApp(PATH);
 
         expect(await screen.findByRole('heading', { level: 1, name: 'Explorateur documentaire' }, LAZY)).toBeInTheDocument();
         expect(screen.getByRole('tab', { name: /Espace Clients/ })).toHaveAttribute('aria-selected', 'true');
         expect(await screen.findByRole('tab', { name: 'Espace Cabinet' })).toBeInTheDocument();
-        expect(within(screen.getByRole('list', { name: 'Clients' })).getByText('KANGA DISTRIBUTION')).toBeInTheDocument();
+        expect(screen.queryByRole('tree')).not.toBeInTheDocument();
+        const clients = await screen.findByRole('list', { name: 'Clients' });
+        expect(within(clients).getByRole('button', { name: 'KANGA DISTRIBUTION' })).toHaveAccessibleDescription(/CLI-0042/);
+        expect(screen.getByRole('button', { name: 'Retour au dossier précédent' })).toBeDisabled();
 
-        const tree = await screen.findByRole('tree', { name: 'Arborescence' });
-        expect(within(tree).getByText('À classer')).toBeInTheDocument();
-        expect(within(tree).getByText('00_PERMANENT')).toBeInTheDocument();
+        await openFolder(user, 'KANGA DISTRIBUTION');
+        const folders = await screen.findByRole('region', { name: 'Dossiers' });
+        expect(within(folders).getByRole('button', { name: 'À classer' })).toHaveAccessibleDescription('2 documents');
+        expect(within(folders).getByRole('button', { name: '00_PERMANENT' })).toHaveAccessibleDescription('1 sous-dossier · 0 document');
+        const crumbs = screen.getByRole('navigation', { name: 'Fil du dossier' });
+        expect(within(crumbs).getByRole('button', { name: 'KANGA DISTRIBUTION' })).toHaveAttribute('aria-current', 'page');
+
+        // Navigation progressive, fil d'Ariane et retour au dossier précédent.
+        await openFolder(user, 'EX_2026', '01 Pièces comptables');
+        expect(screen.getByRole('heading', { level: 2, name: '01 Pièces comptables' })).toBeInTheDocument();
+        expect(within(crumbs).getAllByRole('button').map((b) => b.textContent)).toEqual(['Espace Clients', 'KANGA DISTRIBUTION', 'EX_2026', '01 Pièces comptables']);
+        await user.click(screen.getByRole('button', { name: 'Retour au dossier précédent' }));
+        expect(await screen.findByRole('heading', { level: 2, name: 'EX_2026' })).toBeInTheDocument();
+        await user.click(within(crumbs).getByRole('button', { name: 'Espace Clients' }));
+        expect(await screen.findByRole('list', { name: 'Clients' })).toBeInTheDocument();
         expect(screen.getAllByRole('link', { name: 'Explorateur documentaire' })[0]).toHaveAttribute('href', PATH);
-    }, 20000);
+    }, 30000);
+
+    it('retrouve des dossiers et des documents par la recherche', async () => {
+        const user = userEvent.setup();
+        vi.mocked(listDocuments).mockImplementation(async (params) => (params.q ? [DOC] : []));
+        renderApp(PATH);
+        await openFolder(user, 'KANGA DISTRIBUTION');
+
+        await user.type(screen.getByRole('searchbox', { name: 'Rechercher des dossiers et des documents' }), 'achat');
+        const folders = await screen.findByRole('region', { name: 'Dossiers trouvés' });
+        expect(within(folders).getByRole('button', { name: '01 Achats' })).toHaveAccessibleDescription(/KANGA DISTRIBUTION › EX_2026 › 01 Pièces comptables/);
+        const docs = await screen.findByRole('region', { name: 'Documents trouvés' });
+        expect(await within(docs).findByRole('button', { name: DOC.name })).toBeInTheDocument();
+
+        await user.click(within(folders).getByRole('button', { name: '01 Achats' }));
+        expect(await screen.findByRole('heading', { level: 2, name: '01 Achats' })).toBeInTheDocument();
+        expect(screen.getByRole('searchbox', { name: 'Rechercher des dossiers et des documents' })).toHaveValue('');
+    }, 30000);
 
     it('ne présente que l’Espace Entreprise à une entreprise', async () => {
         vi.mocked(fetchCurrentUser).mockResolvedValue({
@@ -201,8 +246,7 @@ describe('Explorateur documentaire', () => {
         const user = userEvent.setup();
         renderApp(PATH);
 
-        const tree = await screen.findByRole('tree', { name: 'Arborescence' }, LAZY);
-        await user.click(within(tree).getByRole('button', { name: '01 Achats' }));
+        await openFolder(user, ...ACHATS);
 
         expect(await screen.findByRole('heading', { level: 2, name: '01 Achats' })).toBeInTheDocument();
         await user.click(await screen.findByRole('button', { name: DOC.name }));
@@ -211,7 +255,19 @@ describe('Explorateur documentaire', () => {
         expect(within(sheet).getByText('Orange CI')).toBeInTheDocument();
         expect(within(sheet).getByText('45 000 FCFA')).toBeInTheDocument();
         expect(within(sheet).getByRole('link', { name: 'Télécharger' })).toHaveAttribute('href', '/api/v1/documents/11/download');
-    }, 20000);
+
+        // Carte du document : format, type, date de dépôt et actions permises.
+        const card = within(screen.getByRole('list', { name: 'Documents' })).getByRole('listitem');
+        expect(card).toHaveTextContent('pdf · Facture fournisseur (achat)');
+        expect(card).toHaveTextContent('Déposé le 02/04/2026');
+        expect(within(card).getByRole('button', { name: `Voir ${DOC.name}` })).toBeInTheDocument();
+        expect(within(card).getByRole('link', { name: `Télécharger ${DOC.name}` })).toHaveAttribute('href', '/api/v1/documents/11/download');
+
+        // Affichage en liste, mémorisé.
+        await user.click(screen.getByRole('button', { name: 'Afficher en liste' }));
+        expect(screen.getByRole('table')).toHaveTextContent(DOC.name);
+        expect(window.localStorage.getItem('ged.explorer.view')).toBe('liste');
+    }, 30000);
 
     it('sépare la transmission pour validation du partage avec des collaborateurs', async () => {
         const user = userEvent.setup();
@@ -224,8 +280,7 @@ describe('Explorateur documentaire', () => {
         vi.mocked(depositDocuments).mockResolvedValue({ documents: [DOC], folderId: 7 });
         renderApp(PATH);
 
-        const tree = await screen.findByRole('tree', { name: 'Arborescence' }, LAZY);
-        await user.click(within(tree).getByRole('button', { name: '01 Achats' }));
+        await openFolder(user, ...ACHATS);
         await user.click(await screen.findByRole('button', { name: 'Déposer' }));
         const dialog = await screen.findByRole('dialog', { name: 'Déposer un document' });
 
@@ -255,8 +310,7 @@ describe('Explorateur documentaire', () => {
         vi.mocked(revokeShare).mockResolvedValue('Partage retiré.');
         renderApp(PATH);
 
-        const tree = await screen.findByRole('tree', { name: 'Arborescence' }, LAZY);
-        await user.click(within(tree).getByRole('button', { name: '01 Achats' }));
+        await openFolder(user, ...ACHATS);
         await user.click(await screen.findByRole('button', { name: DOC.name }));
         await user.click(within(screen.getByRole('complementary', { name: 'Fiche du document' })).getByRole('button', { name: 'Partager' }));
 
@@ -281,8 +335,7 @@ describe('Explorateur documentaire', () => {
         const user = userEvent.setup();
         renderApp(PATH);
 
-        const tree = await screen.findByRole('tree', { name: 'Arborescence' }, LAZY);
-        await user.click(within(tree).getByRole('button', { name: '01 Achats' }));
+        await openFolder(user, ...ACHATS);
         await user.click(await screen.findByRole('button', { name: DOC.name }));
         expect(within(screen.getByRole('complementary', { name: 'Fiche du document' })).queryByRole('button', { name: 'Partager' })).not.toBeInTheDocument();
     }, 20000);
@@ -292,8 +345,7 @@ describe('Explorateur documentaire', () => {
         vi.mocked(depositDocuments).mockResolvedValue({ documents: [DOC], folderId: 7 });
         renderApp(PATH);
 
-        const tree = await screen.findByRole('tree', { name: 'Arborescence' }, LAZY);
-        await user.click(within(tree).getByRole('button', { name: '01 Achats' }));
+        await openFolder(user, ...ACHATS);
         await user.click(await screen.findByRole('button', { name: 'Déposer' }));
 
         const dialog = await screen.findByRole('dialog', { name: 'Déposer un document' });
@@ -320,8 +372,7 @@ describe('Explorateur documentaire', () => {
         const user = userEvent.setup();
         renderApp(PATH);
 
-        const tree = await screen.findByRole('tree', { name: 'Arborescence' }, LAZY);
-        await user.click(within(tree).getByRole('button', { name: '01 Achats' }));
+        await openFolder(user, ...ACHATS);
         await user.click(await screen.findByRole('button', { name: DOC.name }));
         await user.click(within(screen.getByRole('complementary', { name: 'Fiche du document' })).getByRole('button', { name: 'Supprimer' }));
 
@@ -350,8 +401,7 @@ describe('Explorateur documentaire', () => {
         vi.mocked(addVersion).mockResolvedValue({ document: { ...DOC, versions_count: 2 }, message: 'Version 2 enregistrée.' });
         renderApp(PATH);
 
-        const tree = await screen.findByRole('tree', { name: 'Arborescence' }, LAZY);
-        await user.click(within(tree).getByRole('button', { name: '01 Achats' }));
+        await openFolder(user, ...ACHATS);
         await user.click(await screen.findByRole('button', { name: DOC.name }));
 
         const sheet = screen.getByRole('complementary', { name: 'Fiche du document' });
@@ -385,8 +435,7 @@ describe('Explorateur documentaire', () => {
         vi.mocked(updateDocumentMetadata).mockResolvedValue({ ...validated, tiers: 'MTN CI', name: '2026-03-15_CLI-0042_FACT-ACH_MTN-CI_Abonnement-fibre-mars.pdf' });
         renderApp(PATH);
 
-        const tree = await screen.findByRole('tree', { name: 'Arborescence' }, LAZY);
-        await user.click(within(tree).getByRole('button', { name: '01 Achats' }));
+        await openFolder(user, ...ACHATS);
         await user.click(await screen.findByRole('button', { name: DOC.name }));
         const sheet = screen.getByRole('complementary', { name: 'Fiche du document' });
 
@@ -415,8 +464,7 @@ describe('Explorateur : actions groupées et restauration (étape 2)', () => {
         const user = userEvent.setup();
         vi.mocked(listDocuments).mockResolvedValue([DOC, DOC2]);
         renderApp(PATH);
-        const tree = await screen.findByRole('tree', { name: 'Arborescence' }, LAZY);
-        await user.click(within(tree).getByRole('button', { name: '01 Achats' }));
+        await openFolder(user, ...ACHATS);
         await screen.findByRole('button', { name: DOC2.name });
 
         return user;
@@ -471,8 +519,7 @@ describe('Explorateur : actions groupées et restauration (étape 2)', () => {
         const user = userEvent.setup();
         vi.mocked(listDocuments).mockResolvedValue([{ ...DOC, can: { ...DOC.can, add_version: true } }]);
         renderApp(PATH);
-        const tree = await screen.findByRole('tree', { name: 'Arborescence' }, LAZY);
-        await user.click(within(tree).getByRole('button', { name: '01 Achats' }));
+        await openFolder(user, ...ACHATS);
         await user.click(await screen.findByRole('button', { name: DOC.name }));
 
         const sheet = screen.getByRole('complementary', { name: 'Fiche du document' });
@@ -519,8 +566,7 @@ describe('Explorateur : traitements des documents (étape 3)', () => {
         const user = userEvent.setup();
         vi.mocked(listDocuments).mockResolvedValue([doc]);
         renderApp(PATH);
-        const tree = await screen.findByRole('tree', { name: 'Arborescence' }, LAZY);
-        await user.click(within(tree).getByRole('button', { name: '01 Achats' }));
+        await openFolder(user, ...ACHATS);
         await user.click(await screen.findByRole('button', { name: doc.name }));
 
         return { user, sheet: screen.getByRole('complementary', { name: 'Fiche du document' }) };
@@ -591,8 +637,7 @@ describe('Explorateur : traitements des documents (étape 3)', () => {
         });
         renderApp(PATH);
 
-        const tree = await screen.findByRole('tree', { name: 'Arborescence' }, LAZY);
-        await user.click(within(tree).getByRole('button', { name: '01 Achats' }));
+        await openFolder(user, ...ACHATS);
         await user.click(await screen.findByRole('button', { name: 'Déposer' }));
         const deposit = await screen.findByRole('dialog', { name: 'Déposer un document' });
 
@@ -614,8 +659,7 @@ describe('Explorateur : traitements des documents (étape 3)', () => {
         const user = userEvent.setup();
         renderApp(PATH);
 
-        const tree = await screen.findByRole('tree', { name: 'Arborescence' }, LAZY);
-        await user.click(within(tree).getByRole('button', { name: '01 Achats' }));
+        await openFolder(user, ...ACHATS);
         await user.click(await screen.findByRole('button', { name: 'Déposer' }));
         const deposit = await screen.findByRole('dialog', { name: 'Déposer un document' });
 
