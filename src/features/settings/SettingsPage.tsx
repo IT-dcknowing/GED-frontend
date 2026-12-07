@@ -25,6 +25,7 @@ import {
 import { IdentityCard } from "@/features/settings/IdentityCard";
 import { TypesCard } from "@/features/settings/TypesCard";
 import { FormatsCard } from "@/features/settings/FormatsCard";
+import { RubricsCard } from "@/features/settings/RubricsCard";
 
 function Card({
     icon: Icon,
@@ -158,6 +159,7 @@ export function SettingsPage() {
                             <NamingCard data={data} />
                             <DepositCard data={data} />
                             <FormatsCard data={data} />
+                            <RubricsCard data={data} />
                             <StorageCard data={data} />
                             <NotificationsCard data={data} />
                             <ArchiveCard data={data} />

@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fetchCurrentUser, type CurrentUser } from '@/api/auth';
 import { fetchOwnIdentity, removeOwnLogo, updateOwnIdentity, uploadOwnLogo, uploadOwnStamp, type CompanyIdentity } from '@/api/companies';
-import { computeName, fetchSettings, updateDocumentType, updateSettings, type SettingsOverview } from '@/api/settings';
+import { computeName, fetchSettings, updateDocumentType, updateRubricAccess, updateSettings, type SettingsOverview } from '@/api/settings';
 import { renderApp } from '@/test/renderWithRouter';
 
 vi.mock('@/api/auth', () => ({
@@ -39,6 +39,7 @@ vi.mock('@/api/settings', async (importOriginal) => ({
     updateDocumentType: vi.fn(),
     createDocumentType: vi.fn(),
     renameCategory: vi.fn(),
+    updateRubricAccess: vi.fn().mockResolvedValue({ message: 'Rubrique ouverte à tous les membres.' }),
     computeName: vi.fn(),
 }));
 
@@ -79,6 +80,11 @@ const OVERVIEW: SettingsOverview = {
         antivirus: 'Non analysé en local.',
     },
     departments: [{ id: 1, code: 'DEP-01', name: 'Comptabilité', manager: 'Awa Koné', clients: 3 }],
+    rubrics: [
+        { id: 31, code: '03', name: 'Finance cabinet', access_level: 'restreint', permission: false, locked: false },
+        { id: 35, code: '05', name: 'Modèles', access_level: 'tous', permission: false, locked: false },
+        { id: 39, code: '09', name: 'Partagés avec tous', access_level: 'tous', permission: false, locked: true },
+    ],
     storage: { used_bytes: 858993459, quota_bytes: 1073741824, percent: 80, alert_percent: 80 },
 };
 
@@ -279,5 +285,17 @@ describe('paramètres documentaires', () => {
 
         await user.click(within(card).getByRole('button', { name: 'Enregistrer' }));
         await waitFor(() => expect(updateSettings).toHaveBeenCalledWith({ 'deposit.formats': ['pdf', 'docx', 'rar'] }));
+    }, 30000);
+
+    it('règle la confidentialité d’une rubrique ; « Partagés avec tous » reste ouverte', async () => {
+        const user = userEvent.setup();
+        renderApp(PATH);
+
+        const card = await screen.findByRole('region', { name: 'Confidentialité des rubriques' }, LAZY);
+        expect(within(card).queryByRole('combobox', { name: 'Accès à la rubrique Partagés avec tous' })).not.toBeInTheDocument();
+        expect(within(card).getByRole('combobox', { name: 'Accès à la rubrique Finance cabinet' })).toHaveValue('restreint');
+
+        await user.selectOptions(within(card).getByRole('combobox', { name: 'Accès à la rubrique Finance cabinet' }), 'tous');
+        await waitFor(() => expect(updateRubricAccess).toHaveBeenCalledWith(31, 'tous'));
     }, 30000);
 });

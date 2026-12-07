@@ -42,6 +42,8 @@ export type SettingsOverview = {
     naming: { pattern: string; rules: string };
     deposit: { max_cap_mb: number; max_files: number; formats: DepositFormat[]; forbidden: string[]; antivirus: string };
     departments: { id: number; code: string; name: string; manager: string | null; clients: number }[];
+    /** Rubriques de l'espace interne et leur confidentialité (07/12/2026) ; locked : toujours ouverte. */
+    rubrics: { id: number; code: string | null; name: string; access_level: 'tous' | 'restreint' | null; permission: boolean; locked: boolean }[];
     /** Quota de stockage (étape 2, B4) : espace utilisé en clair et quota fixé par la plateforme (null : illimité). */
     storage: { used_bytes: number; quota_bytes: number | null; percent: number | null; alert_percent: number };
 };
@@ -59,6 +61,12 @@ export async function updateSettings(settings: Partial<SettingsValues>): Promise
     const { data } = await api.patch<{ settings: SettingsValues }>('/settings', { settings });
 
     return data.settings;
+}
+
+export async function updateRubricAccess(id: number, accessLevel: 'tous' | 'restreint'): Promise<{ message: string }> {
+    const { data } = await api.patch<{ message: string }>(`/settings/rubrics/${id}`, { access_level: accessLevel });
+
+    return data;
 }
 
 export async function renameCategory(id: number, name: string): Promise<void> {

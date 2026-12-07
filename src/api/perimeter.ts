@@ -25,6 +25,8 @@ export type GrantTargets = {
     clients: { id: number; code: string; name: string }[];
     departments: { id: number; code: string; name: string }[];
     folders: { id: number; path: string; level: number }[];
+    /** Rubriques restreintes de l'espace interne et leurs sous-dossiers (07/12/2026). */
+    internal_folders?: { id: number; path: string; level: number }[];
 };
 
 export type GrantPayload = { user_id: number; type: GrantType; target_id: number; mode: GrantMode; ends_on: string | null };

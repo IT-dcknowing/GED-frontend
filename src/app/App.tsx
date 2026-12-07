@@ -2,6 +2,7 @@ import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react
 import { RouterProvider } from 'react-router';
 
 import { router } from '@/app/router';
+import { ShareConfirmProvider } from '@/components/ui/ShareConfirm';
 import { ToastProvider } from '@/components/ui/Toast';
 
 const queryClient: QueryClient = new QueryClient({
@@ -30,7 +31,9 @@ export function App() {
     return (
         <QueryClientProvider client={queryClient}>
             <ToastProvider>
-                <RouterProvider router={router} />
+                <ShareConfirmProvider>
+                    <RouterProvider router={router} />
+                </ShareConfirmProvider>
             </ToastProvider>
         </QueryClientProvider>
     );

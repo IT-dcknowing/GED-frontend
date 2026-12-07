@@ -53,7 +53,7 @@ export function FolderTree({ index, selectedId, expanded, canUpload, onToggle, o
                                 >
                                     {folderLabel(folder)}
                                 </button>
-                                {folder.restricted && <Lock aria-label="Accès restreint" className="size-3 shrink-0 text-danger" />}
+                                {(folder.restricted || folder.access_level === 'restreint') && <Lock aria-label="Accès restreint" className="size-3 shrink-0 text-danger" />}
                                 {total > 0 && <span className="shrink-0 text-[11px] text-ink-3 tabular-nums">{total}</span>}
                                 <span className="opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
                                     <FolderMenu folder={folder} canUpload={canUpload} empty={total === 0 && kids.length === 0} onAction={(action) => onAction(folder, action)} />

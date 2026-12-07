@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
 import { routes } from '@/app/router';
+import { ShareConfirmProvider } from '@/components/ui/ShareConfirm';
 import { ToastProvider } from '@/components/ui/Toast';
 
 /** Affiche l'application complète (routes réelles) à l'adresse donnée. */
@@ -15,7 +16,9 @@ export function renderApp(initialPath = '/') {
     const result = render(
         <QueryClientProvider client={queryClient}>
             <ToastProvider>
-                <RouterProvider router={router} />
+                <ShareConfirmProvider>
+                    <RouterProvider router={router} />
+                </ShareConfirmProvider>
             </ToastProvider>
         </QueryClientProvider>,
     );

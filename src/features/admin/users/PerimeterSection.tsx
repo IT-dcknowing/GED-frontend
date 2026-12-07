@@ -30,7 +30,8 @@ export function PerimeterSection({ user, editable }: { user: AdminUser; editable
     const toast = useToast();
     const grants = useQuery({ queryKey: ['access-grants', user.id], queryFn: () => listGrants(user.id) });
     const [adding, setAdding] = useState(false);
-    const [type, setType] = useState<GrantType>('client');
+    // « internal » : rubrique restreinte de l'espace interne (accès de type « dossier » côté serveur).
+    const [type, setType] = useState<GrantType | 'internal'>('client');
     const [clientId, setClientId] = useState<number | null>(null);
     const [targetId, setTargetId] = useState<number | null>(null);
     const [mode, setMode] = useState<GrantMode>('consultation');
@@ -40,7 +41,14 @@ export function PerimeterSection({ user, editable }: { user: AdminUser; editable
 
     const refresh = () => void client.invalidateQueries({ queryKey: ['access-grants', user.id] });
     const create = useMutation({
-        mutationFn: () => createGrant({ user_id: user.id, type, target_id: type === 'client' ? Number(clientId) : Number(targetId), mode, ends_on: endsOn || null }),
+        mutationFn: () =>
+            createGrant({
+                user_id: user.id,
+                type: type === 'internal' ? 'folder' : type,
+                target_id: type === 'client' ? Number(clientId) : Number(targetId),
+                mode,
+                ends_on: endsOn || null,
+            }),
         onSuccess: (grant) => {
             refresh();
             setAdding(false);
@@ -63,6 +71,7 @@ export function PerimeterSection({ user, editable }: { user: AdminUser; editable
     });
 
     const ready = type === 'client' ? clientId !== null : targetId !== null && (type !== 'folder' || clientId !== null);
+    const internalFolders = targets.data?.internal_folders ?? [];
 
     return (
         <section aria-label="Périmètre" className="mt-4 border-t border-line-soft pt-3.5">
@@ -111,13 +120,14 @@ export function PerimeterSection({ user, editable }: { user: AdminUser; editable
                 <div className="mt-2.5 grid gap-2.5 rounded-[10px] border border-line-soft bg-naturel p-3 sm:grid-cols-2">
                     <label className="text-xs font-semibold text-ink-2">
                         Type de périmètre
-                        <Select aria-label="Type de périmètre" className="mt-1" value={type} onChange={(e) => { setType(e.target.value as GrantType); setTargetId(null); }}>
+                        <Select aria-label="Type de périmètre" className="mt-1" value={type} onChange={(e) => { setType(e.target.value as GrantType | 'internal'); setTargetId(null); }}>
                             <option value="client">Client</option>
                             <option value="department">Département (tous ses clients)</option>
                             <option value="folder">Dossier d'un client (et ses sous-dossiers)</option>
+                            {internalFolders.length > 0 && <option value="internal">Rubrique confidentielle de l'espace interne</option>}
                         </Select>
                     </label>
-                    {type !== 'department' && (
+                    {(type === 'client' || type === 'folder') && (
                         <label className="text-xs font-semibold text-ink-2">
                             Client
                             <Select aria-label="Client" className="mt-1" value={clientId ?? ''} onChange={(e) => { setClientId(e.target.value ? Number(e.target.value) : null); setTargetId(null); }}>
@@ -151,6 +161,19 @@ export function PerimeterSection({ user, editable }: { user: AdminUser; editable
                                 {targets.data?.folders.filter((f) => f.level > 0).map((f) => (
                                     <option key={f.id} value={f.id}>
                                         {f.path}
+                                    </option>
+                                ))}
+                            </Select>
+                        </label>
+                    )}
+                    {type === 'internal' && (
+                        <label className="text-xs font-semibold text-ink-2 sm:col-span-2">
+                            Rubrique
+                            <Select aria-label="Rubrique" className="mt-1" value={targetId ?? ''} onChange={(e) => setTargetId(e.target.value ? Number(e.target.value) : null)}>
+                                <option value="">Choisir une rubrique ou un sous-dossier</option>
+                                {internalFolders.map((f) => (
+                                    <option key={f.id} value={f.id}>
+                                        {f.path.replace(/^[^/]+\//, '')}
                                     </option>
                                 ))}
                             </Select>

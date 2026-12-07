@@ -11,6 +11,9 @@ export type ExplorerClient = { id: number; code: string; name: string; inbox_cou
 
 export type FolderKind = 'client' | 'inbox' | 'permanent' | 'exercise' | 'category' | 'space' | 'free';
 
+/** Confidentialité d'une rubrique interne (07/12/2026). */
+export type AccessLevel = 'tous' | 'restreint';
+
 export type ExplorerFolder = {
     id: number;
     parent_id: number | null;
@@ -20,6 +23,8 @@ export type ExplorerFolder = {
     model_key: string | null;
     level: number;
     restricted: boolean;
+    /** Espace interne (07/12/2026) : rubrique ouverte à tous ou restreinte ; null pour un dossier client. */
+    access_level?: AccessLevel | null;
     read_only: boolean;
     custom: boolean;
     documents_count: number;
@@ -188,8 +193,12 @@ async function depositBatch(payload: DepositPayload): Promise<{ documents: Explo
     return { documents: data.data, folderId: data.folder_id };
 }
 
-export async function moveDocument(id: number, destinationId: number, reason?: string): Promise<ExplorerDocument> {
-    const { data } = await api.post<{ data: ExplorerDocument }>(`/documents/${id}/move`, { destination_id: destinationId, reason: reason?.trim() || undefined });
+export async function moveDocument(id: number, destinationId: number, reason?: string, confirmShare = false): Promise<ExplorerDocument> {
+    const { data } = await api.post<{ data: ExplorerDocument }>(`/documents/${id}/move`, {
+        destination_id: destinationId,
+        reason: reason?.trim() || undefined,
+        confirm_share: confirmShare || undefined,
+    });
 
     return data.data;
 }
@@ -258,11 +267,12 @@ export type BulkResult = {
 
 export type BulkAction = 'trash' | 'move' | 'submit';
 
-export async function bulkAction(action: BulkAction, ids: number[], extra: { destination_id?: number; reason?: string } = {}): Promise<BulkResult> {
+export async function bulkAction(action: BulkAction, ids: number[], extra: { destination_id?: number; reason?: string; confirm_share?: boolean } = {}): Promise<BulkResult> {
     const { data } = await api.post<BulkResult>(`/documents/bulk/${action}`, {
         ids,
         destination_id: extra.destination_id,
         reason: extra.reason?.trim() || undefined,
+        confirm_share: extra.confirm_share || undefined,
     });
 
     return data;
@@ -298,17 +308,17 @@ export async function listTrash(space: Space, clientId: number | null): Promise<
     return data.data;
 }
 
-/** parentId null : rubrique de premier niveau de l'Espace Cabinet (décision D1). */
-export async function createFolder(parentId: number | null, name: string): Promise<void> {
-    await api.post('/folders', parentId === null ? { space: 'cabinet', name } : { parent_id: parentId, name });
+/** parentId null : rubrique de premier niveau de l'Espace Cabinet (décision D1), ouverte ou restreinte. */
+export async function createFolder(parentId: number | null, name: string, accessLevel?: AccessLevel): Promise<void> {
+    await api.post('/folders', parentId === null ? { space: 'cabinet', name, access_level: accessLevel } : { parent_id: parentId, name });
 }
 
 export async function renameFolder(id: number, name: string): Promise<void> {
     await api.patch(`/folders/${id}`, { name });
 }
 
-export async function moveFolder(id: number, destinationId: number): Promise<void> {
-    await api.post(`/folders/${id}/move`, { destination_id: destinationId });
+export async function moveFolder(id: number, destinationId: number, confirmShare = false): Promise<void> {
+    await api.post(`/folders/${id}/move`, { destination_id: destinationId, confirm_share: confirmShare || undefined });
 }
 
 export async function deleteFolder(id: number): Promise<void> {

@@ -348,7 +348,7 @@ describe('Explorateur : actions groupées et restauration (étape 2)', () => {
         const dialog = await screen.findByRole('dialog', { name: 'Supprimer 2 documents ?' });
         await user.click(within(dialog).getByRole('button', { name: 'Supprimer tout' }));
 
-        await waitFor(() => expect(bulkAction).toHaveBeenCalledWith('trash', [11, 12], { destination_id: undefined, reason: '' }));
+        await waitFor(() => expect(bulkAction).toHaveBeenCalledWith('trash', [11, 12], { destination_id: undefined, reason: '', confirm_share: false }));
         const result = await screen.findByRole('dialog', { name: '1 document(s) placé(s) dans la corbeille, 1 ignoré(s).' });
         expect(within(result).getByText('Document validé : un motif de 10 caractères au moins est obligatoire.')).toBeInTheDocument();
         expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).not.toBeInTheDocument();
@@ -416,7 +416,7 @@ describe('Explorateur : nouvelle rubrique de l\'Espace Cabinet (D1)', () => {
         await user.type(within(dialog).getByRole('textbox'), 'Juridique cabinet');
         await user.click(within(dialog).getByRole('button', { name: 'Créer' }));
 
-        await waitFor(() => expect(createFolder).toHaveBeenCalledWith(null, 'Juridique cabinet'));
+        await waitFor(() => expect(createFolder).toHaveBeenCalledWith(null, 'Juridique cabinet', undefined));
         expect(await screen.findByText('Rubrique créée')).toBeInTheDocument();
     }, 30000);
 });

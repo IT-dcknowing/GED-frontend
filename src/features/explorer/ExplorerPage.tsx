@@ -327,6 +327,9 @@ export function ExplorerPage() {
     let banner: { tone: 'gold' | 'red' | 'grey'; text: string } | null = null;
     if (current?.kind === 'client') banner = { tone: 'gold', text: 'Arborescence générée depuis le modèle du cabinet. Vous pouvez ajouter vos propres sous-dossiers dans chaque rubrique.' };
     if (current?.kind === 'inbox') banner = { tone: 'gold', text: 'Documents déposés sans rubrique : à classer par le collaborateur en charge du dossier.' };
+    if (current?.model_key === 'cab/shr') banner = { tone: 'gold', text: "Partagés avec tous : visible par tous les membres de l'organisation. N'y placez aucun document confidentiel." };
+    if (current?.access_level === 'restreint')
+        banner = { tone: 'red', text: "Rubrique confidentielle : visible seulement par l'Administrateur, la Direction, le Responsable GED et les comptes habilités. Chaque consultation et chaque téléchargement sont journalisés." };
     if (current?.restricted) banner = { tone: 'red', text: 'Accès restreint : réservé aux comptes habilités. Chaque consultation et chaque téléchargement sont journalisés.' };
     if (current?.custom && !banner) banner = { tone: 'grey', text: `Sous-dossier ajouté par le cabinet. Il hérite de la visibilité de « ${current.parent_id ? folderLabel(index.byId.get(current.parent_id)!) : ''} ».` };
     if (current?.read_only) banner = { tone: 'grey', text: 'Exercice clôturé : dossier en lecture seule.' };
@@ -553,7 +556,7 @@ export function ExplorerPage() {
                                                             <span className="block truncate text-[13px] leading-tight font-semibold text-ebene">{folderLabel(child)}</span>
                                                             <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-ink-3">
                                                                 {count} doc.
-                                                                {child.restricted && <span className="rounded-full bg-danger-bg px-1.5 text-[10.5px] font-semibold text-danger">Restreint</span>}
+                                                                {(child.restricted || child.access_level === 'restreint') && <span className="rounded-full bg-danger-bg px-1.5 text-[10.5px] font-semibold text-danger">Restreint</span>}
                                                                 {child.custom && <span className="rounded-full bg-[#f1ede2] px-1.5 text-[10.5px] font-semibold text-[#5f5949]">Ajouté</span>}
                                                             </span>
                                                         </button>

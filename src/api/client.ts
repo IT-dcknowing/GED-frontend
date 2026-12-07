@@ -63,6 +63,11 @@ api.interceptors.response.use(undefined, async (error: unknown) => {
 
 /** Message lisible par l'utilisateur à partir d'une erreur d'appel à l'API. */
 export function apiErrorMessage(error: unknown): string {
+    // Renoncement à un partage avec tous (ShareConfirm) : message rédigé pour l'utilisateur.
+    if (error instanceof Error && error.name === 'ShareCancelledError') {
+        return error.message;
+    }
+
     if (!isAxiosError<LaravelErrorBody>(error)) {
         return 'Une erreur inattendue est survenue.';
     }

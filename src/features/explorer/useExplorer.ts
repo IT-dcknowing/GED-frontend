@@ -24,7 +24,9 @@ import {
     type DepositPayload,
     type MetadataPayload,
     type Space,
+    type AccessLevel,
 } from '@/api/explorer';
+import { useShareConfirm, withShareConfirmation } from '@/components/ui/ShareConfirm';
 
 const KEYS = {
     all: ['explorer'] as const,
@@ -88,9 +90,11 @@ export function useDeposit() {
 
 export function useMoveDocument() {
     const invalidate = useInvalidate();
+    const ask = useShareConfirm();
 
     return useMutation({
-        mutationFn: ({ id, destinationId, reason }: { id: number; destinationId: number; reason?: string }) => moveDocument(id, destinationId, reason),
+        mutationFn: ({ id, destinationId, reason }: { id: number; destinationId: number; reason?: string }) =>
+            withShareConfirmation(ask, (confirm) => moveDocument(id, destinationId, reason, confirm)),
         onSuccess: invalidate,
     });
 }
@@ -107,11 +111,18 @@ export function useUpdateMetadata() {
 
 export function useFolderMutations() {
     const invalidate = useInvalidate();
+    const ask = useShareConfirm();
 
     return {
-        create: useMutation({ mutationFn: ({ parentId, name }: { parentId: number | null; name: string }) => createFolder(parentId, name), onSuccess: invalidate }),
+        create: useMutation({
+            mutationFn: ({ parentId, name, accessLevel }: { parentId: number | null; name: string; accessLevel?: AccessLevel }) => createFolder(parentId, name, accessLevel),
+            onSuccess: invalidate,
+        }),
         rename: useMutation({ mutationFn: ({ id, name }: { id: number; name: string }) => renameFolder(id, name), onSuccess: invalidate }),
-        move: useMutation({ mutationFn: ({ id, destinationId }: { id: number; destinationId: number }) => moveFolder(id, destinationId), onSuccess: invalidate }),
+        move: useMutation({
+            mutationFn: ({ id, destinationId }: { id: number; destinationId: number }) => withShareConfirmation(ask, (confirm) => moveFolder(id, destinationId, confirm)),
+            onSuccess: invalidate,
+        }),
         remove: useMutation({ mutationFn: (id: number) => deleteFolder(id), onSuccess: invalidate }),
     };
 }
@@ -157,10 +168,11 @@ export function useRestoreVersion() {
 /** Actions groupées de la barre de sélection (étape 2, B1). */
 export function useBulkAction() {
     const invalidate = useInvalidate();
+    const ask = useShareConfirm();
 
     return useMutation({
         mutationFn: ({ action, ids, destinationId, reason }: { action: BulkAction; ids: number[]; destinationId?: number; reason?: string }) =>
-            bulkAction(action, ids, { destination_id: destinationId, reason }),
+            withShareConfirmation(ask, (confirm) => bulkAction(action, ids, { destination_id: destinationId, reason, confirm_share: confirm })),
         onSuccess: invalidate,
     });
 }
