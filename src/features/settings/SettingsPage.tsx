@@ -26,6 +26,7 @@ import { IdentityCard } from "@/features/settings/IdentityCard";
 import { TypesCard } from "@/features/settings/TypesCard";
 import { FormatsCard } from "@/features/settings/FormatsCard";
 import { RubricsCard } from "@/features/settings/RubricsCard";
+import { CircuitsCard } from "@/features/settings/CircuitsCard";
 
 function Card({
     icon: Icon,
@@ -166,6 +167,7 @@ export function SettingsPage() {
                         <>
                             <TypesCard data={data} />
                             <div className={MASONRY}>
+                                <CircuitsCard data={data} />
                                 <DepositCard data={data} />
                                 <RubricsCard data={data} />
                                 <StorageCard data={data} />

@@ -4,7 +4,17 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fetchCurrentUser, type CurrentUser } from '@/api/auth';
 import { fetchOwnIdentity, removeOwnLogo, updateOwnIdentity, uploadOwnLogo, uploadOwnStamp, type CompanyIdentity } from '@/api/companies';
-import { computeName, fetchSettings, updateDocumentType, updateRubricAccess, updateSettings, type SettingsOverview } from '@/api/settings';
+import {
+    computeName,
+    fetchSettings,
+    fetchValidationCircuits,
+    saveValidationCircuit,
+    updateDocumentType,
+    updateRubricAccess,
+    updateSettings,
+    type CircuitCatalogue,
+    type SettingsOverview,
+} from '@/api/settings';
 import { renderApp } from '@/test/renderWithRouter';
 
 vi.mock('@/api/auth', () => ({
@@ -41,7 +51,36 @@ vi.mock('@/api/settings', async (importOriginal) => ({
     renameCategory: vi.fn(),
     updateRubricAccess: vi.fn().mockResolvedValue({ message: 'Rubrique ouverte à tous les membres.' }),
     computeName: vi.fn(),
+    fetchValidationCircuits: vi.fn(),
+    saveValidationCircuit: vi.fn(),
+    deleteValidationCircuit: vi.fn(),
 }));
+
+const CIRCUITS: CircuitCatalogue = {
+    data: [
+        { id: 1, name: 'Validation standard', is_default: true, types: 1, steps: [{ label: 'Validation', type: 'perimeter', role: null, type_label: 'Valideurs du périmètre', role_label: null }] },
+        {
+            id: 2,
+            name: 'Deux niveaux',
+            is_default: false,
+            types: 0,
+            steps: [
+                { label: 'Contrôle du département', type: 'department_manager', role: null, type_label: 'Responsable du département du document', role_label: null },
+                { label: 'Visa de la Direction', type: 'role', role: 'directeur', type_label: 'Un rôle', role_label: 'Directeur du Cabinet' },
+            ],
+        },
+    ],
+    approver_types: [
+        { value: 'perimeter', label: 'Valideurs du périmètre' },
+        { value: 'department_manager', label: 'Responsable du département du document' },
+        { value: 'role', label: 'Un rôle' },
+    ],
+    roles: [
+        { name: 'directeur', label: 'Directeur du Cabinet' },
+        { name: 'resp_dept', label: 'Responsable de Département' },
+    ],
+    max_steps: 5,
+};
 
 const OVERVIEW: SettingsOverview = {
     settings: {
@@ -120,6 +159,8 @@ beforeEach(() => {
     vi.mocked(updateSettings).mockReset().mockResolvedValue(OVERVIEW.settings);
     vi.mocked(updateDocumentType).mockReset().mockResolvedValue({ ...OVERVIEW.types[0]!, is_active: false });
     vi.mocked(computeName).mockReset().mockResolvedValue('2026-11-30_CLI-0001_FACT-ACH_Orange-CI_Abonnement-fibre-mars.pdf');
+    vi.mocked(fetchValidationCircuits).mockReset().mockResolvedValue(CIRCUITS);
+    vi.mocked(saveValidationCircuit).mockReset().mockResolvedValue({ circuit: { ...CIRCUITS.data[1]!, id: 3, name: 'Contrôle juridique' }, message: 'Circuit de validation créé.' });
 });
 
 function fileInput(container: ParentNode = document): HTMLInputElement {
@@ -239,11 +280,60 @@ describe('paramètres documentaires', () => {
         const dialog = await screen.findByRole('dialog', { name: 'Modifier le type FACT-ACH' });
         await user.click(within(dialog).getByRole('switch', { name: 'Type actif' }));
         await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
-        await waitFor(() => expect(updateDocumentType).toHaveBeenCalledWith(1, { name: 'Facture fournisseur', requires_validation: false, is_active: false }));
+        await waitFor(() => expect(updateDocumentType).toHaveBeenCalledWith(1, { name: 'Facture fournisseur', requires_validation: false, validation_circuit_id: null, is_active: false }));
 
         const naming = screen.getByRole('region', { name: 'Règles de nommage' });
         expect(await within(naming).findByText('2026-11-30_CLI-0001_FACT-ACH_Orange-CI_Abonnement-fibre-mars.pdf')).toBeInTheDocument();
         expect(computeName).toHaveBeenCalledWith(expect.objectContaining({ type_code: 'FACT-ACH', client_code: 'CLI-0001' }));
+    }, 30000);
+
+    it('crée un circuit de validation à plusieurs étapes', async () => {
+        const user = userEvent.setup();
+        renderApp(PATH);
+
+        const card = await screen.findByRole('region', { name: 'Circuits de validation' }, LAZY);
+        const steps = await within(card).findByRole('list', { name: 'Étapes du circuit Deux niveaux' });
+        expect(within(steps).getByText('Visa de la Direction')).toBeInTheDocument();
+        expect(within(steps).getByText('· Directeur du Cabinet')).toBeInTheDocument();
+        // Le circuit par défaut ne se supprime pas.
+        expect(within(card).queryByRole('button', { name: 'Supprimer le circuit Validation standard' })).not.toBeInTheDocument();
+
+        await user.click(within(card).getByRole('button', { name: 'Nouveau circuit' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Nouveau circuit de validation' });
+        await user.type(within(dialog).getByRole('textbox', { name: 'Nom du circuit *' }), 'Contrôle juridique');
+        await user.clear(within(dialog).getByRole('textbox', { name: "Libellé de l'étape 1" }));
+        await user.type(within(dialog).getByRole('textbox', { name: "Libellé de l'étape 1" }), 'Contrôle du département');
+        await user.selectOptions(within(dialog).getByRole('combobox', { name: "Valideur de l'étape 1" }), 'department_manager');
+        await user.click(within(dialog).getByRole('button', { name: 'Ajouter une étape' }));
+        await user.type(within(dialog).getByRole('textbox', { name: "Libellé de l'étape 2" }), 'Visa');
+        // Un rôle doit être choisi avant d'enregistrer.
+        expect(within(dialog).getByRole('button', { name: 'Créer le circuit' })).toBeDisabled();
+        await user.selectOptions(within(dialog).getByRole('combobox', { name: "Rôle de l'étape 2" }), 'directeur');
+        await user.click(within(dialog).getByRole('button', { name: "Monter l'étape 2" }));
+        await user.click(within(dialog).getByRole('button', { name: 'Créer le circuit' }));
+
+        await waitFor(() =>
+            expect(saveValidationCircuit).toHaveBeenCalledWith(null, {
+                name: 'Contrôle juridique',
+                steps: [
+                    { label: 'Visa', type: 'role', role: 'directeur' },
+                    { label: 'Contrôle du département', type: 'department_manager', role: null },
+                ],
+            }),
+        );
+    }, 30000);
+
+    it('relie un type de document à un circuit', async () => {
+        const user = userEvent.setup();
+        renderApp(PATH);
+
+        const types = await screen.findByRole('region', { name: 'Types de documents' }, LAZY);
+        await user.click(within(types).getByRole('button', { name: 'Modifier le type FACT-ACH' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Modifier le type FACT-ACH' });
+        await within(dialog).findByRole('option', { name: 'Deux niveaux (2 étapes)' });
+        await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Circuit de validation' }), '2');
+        await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+        await waitFor(() => expect(updateDocumentType).toHaveBeenCalledWith(1, { name: 'Facture fournisseur', requires_validation: true, validation_circuit_id: 2, is_active: true }));
     }, 30000);
 
     it('affiche tous les types dans un seul tableau, filtrable par catégorie', async () => {

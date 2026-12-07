@@ -53,7 +53,7 @@ export type ExplorerDocument = {
     tiers: string | null;
     amount: number | null;
     document_date: string | null;
-    /** depose (type sans validation), brouillon, attente, verification, valide, rejete. */
+    /** depose (type sans validation), brouillon, attente, verification, valide, correction, rejete. */
     status: string;
     status_label?: string;
     /** Circuit de validation ; null pour un document « Déposé ». */
@@ -63,6 +63,12 @@ export type ExplorerDocument = {
         decided_at: string | null;
         reject_reason: string | null;
         own_deposit: boolean;
+        /** Circuit (07/12/2026) : étape en cours, libellés des étapes copiées à la soumission. */
+        step?: number | null;
+        steps?: string[];
+        step_label?: string | null;
+        /** L'étape n'avait pas de valideur : la Direction prend le relais. */
+        step_fallback?: boolean;
     } | null;
     space: Space;
     folder_id: number;

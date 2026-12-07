@@ -1,13 +1,14 @@
 import type { ExplorerDocument } from '@/api/explorer';
 import { Badge } from '@/components/ui/Badge';
 
-const TONES: Record<string, 'grey' | 'gold' | 'ebene' | 'green' | 'red'> = {
+const TONES: Record<string, 'grey' | 'gold' | 'ebene' | 'green' | 'red' | 'sable'> = {
     depose: 'grey',
     brouillon: 'grey',
     attente: 'gold',
     verification: 'ebene',
     valide: 'green',
     rejete: 'red',
+    correction: 'sable',
 };
 
 const LABELS: Record<string, string> = {
@@ -17,6 +18,7 @@ const LABELS: Record<string, string> = {
     verification: 'En cours de vérification',
     valide: 'Validé',
     rejete: 'Rejeté',
+    correction: 'À corriger',
 };
 
 /** Statut d'un document (maquette : statusChip). */

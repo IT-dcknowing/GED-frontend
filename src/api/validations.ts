@@ -3,10 +3,10 @@ import type { ExplorerDocument } from '@/api/explorer';
 
 /*
 | Validations (maquette : vValidations) : brouillon, en attente, en cours de vérification,
-| validé, rejeté (motif obligatoire). Le serveur décide des actions permises (champs « can »).
+| validé, à corriger ou rejeté (motif obligatoire), étape par étape du circuit du type. Le serveur décide des actions permises (champs « can »).
 */
 
-export type ValidationTab = 'mes' | 'attente' | 'verification' | 'valide' | 'rejete' | 'brouillon';
+export type ValidationTab = 'mes' | 'attente' | 'verification' | 'valide' | 'correction' | 'rejete' | 'brouillon';
 
 export type ValidationList = {
     data: ExplorerDocument[];
@@ -25,8 +25,11 @@ export type ValidationList = {
 
 export type Decision = {
     id: number;
-    action: 'soumission' | 'prise_en_charge' | 'validation' | 'rejet';
+    action: 'soumission' | 'prise_en_charge' | 'etape_validee' | 'etape_passee' | 'validation' | 'correction' | 'rejet';
     label: string;
+    /** Étape du circuit où la décision a été prise (null pour une soumission). */
+    step?: number | null;
+    step_label?: string | null;
     user: string | null;
     reason: string | null;
     version: number;
@@ -65,3 +68,5 @@ export const submitDocument = (id: number) => post(id, 'submit');
 export const takeDocument = (id: number) => post(id, 'take');
 export const approveDocument = (id: number) => post(id, 'approve');
 export const rejectDocument = (id: number, reason: string) => post(id, 'reject', { reason: reason.trim() });
+/** Demande de correction (série 2, point 4) : retour au déposant, reprise à l'étape 1. */
+export const requestCorrection = (id: number, reason: string) => post(id, 'correction', { reason: reason.trim() });

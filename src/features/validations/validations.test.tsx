@@ -4,7 +4,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fetchCurrentUser, type CurrentUser } from '@/api/auth';
 import type { ExplorerDocument } from '@/api/explorer';
-import { listDecisions, listValidations, rejectDocument, submitDocument, takeDocument, validationSummary, type ValidationList } from '@/api/validations';
+import {
+    approveDocument,
+    listDecisions,
+    listValidations,
+    rejectDocument,
+    requestCorrection,
+    submitDocument,
+    takeDocument,
+    validationSummary,
+    type ValidationList,
+} from '@/api/validations';
 import { renderApp } from '@/test/renderWithRouter';
 
 vi.mock('@/api/auth', () => ({
@@ -25,6 +35,7 @@ vi.mock('@/api/validations', async (importOriginal) => ({
     takeDocument: vi.fn(),
     approveDocument: vi.fn(),
     rejectDocument: vi.fn(),
+    requestCorrection: vi.fn(),
 }));
 
 const LAZY = { timeout: 10000 };
@@ -77,9 +88,51 @@ beforeEach(() => {
     vi.mocked(takeDocument).mockReset();
     vi.mocked(rejectDocument).mockReset();
     vi.mocked(submitDocument).mockReset();
+    vi.mocked(approveDocument).mockReset();
+    vi.mocked(requestCorrection).mockReset();
 });
 
 describe('Validations', () => {
+    it('affiche l’étape du circuit, approuve une étape et demande une correction motivée', async () => {
+        const user = userEvent.setup();
+        const staged: ExplorerDocument = {
+            ...DOC,
+            validation: { ...DOC.validation!, step: 1, steps: ['Contrôle du département', 'Visa de la Direction'], step_label: 'Contrôle du département', step_fallback: false },
+        };
+        vi.mocked(listValidations).mockResolvedValue(list([staged], 'validator', { attente: 1, verification: 0, valide: 0, correction: 0, rejete: 0, brouillon: 0 }));
+        vi.mocked(listDecisions).mockResolvedValue([
+            { id: 2, action: 'etape_validee', label: 'Étape validée', step: 1, step_label: 'Contrôle du département', user: 'Jean-Baptiste Koffi', reason: null, version: 1, created_at: '2026-11-08T10:00:00+00:00' },
+            { id: 1, action: 'soumission', label: 'Soumission', step: null, step_label: null, user: 'Yann Gomis', reason: null, version: 1, created_at: '2026-11-08T09:26:00+00:00' },
+        ]);
+        const second = { ...staged, validation: { ...staged.validation!, step: 2, step_label: 'Visa de la Direction' } };
+        vi.mocked(approveDocument).mockResolvedValue({ document: second, message: 'Document validé.' });
+        vi.mocked(requestCorrection).mockResolvedValue({
+            document: { ...second, status: 'correction', status_label: 'À corriger', validation: { ...second.validation!, reject_reason: 'Montant de TVA à reprendre.' }, can: { ...DOC.can, validate: false } },
+            message: 'Correction demandée : le document revient au déposant.',
+        });
+        renderApp('/validations');
+
+        expect(await screen.findByText('Étape 1/2 · Contrôle du département', {}, LAZY)).toBeInTheDocument();
+        expect(screen.getByRole('tab', { name: /À corriger\s*0/ })).toBeInTheDocument();
+
+        await user.click(screen.getByRole('button', { name: /Examiner/ }));
+        const dialog = await screen.findByRole('dialog', { name: 'Examen du document' });
+        const circuit = within(dialog).getByRole('list', { name: 'Étapes du circuit' });
+        expect(within(circuit).getByText('Contrôle du département').closest('li')).toHaveAttribute('aria-current', 'step');
+        expect(await within(dialog).findByText('Étape 1 · Contrôle du département')).toBeInTheDocument();
+
+        await user.click(within(dialog).getByRole('button', { name: 'Approuver cette étape' }));
+        await waitFor(() => expect(approveDocument).toHaveBeenCalledWith(11));
+        expect(await within(dialog).findByRole('button', { name: 'Approuver' })).toBeInTheDocument();
+
+        await user.click(within(dialog).getByRole('button', { name: 'Demander une correction' }));
+        const ask = await screen.findByRole('dialog', { name: 'Demander une correction' });
+        await user.type(within(ask).getByRole('textbox'), 'Montant de TVA à reprendre.');
+        await user.click(within(ask).getByRole('button', { name: 'Demander la correction' }));
+        await waitFor(() => expect(requestCorrection).toHaveBeenCalledWith(11, 'Montant de TVA à reprendre.'));
+        expect(await screen.findByText('Correction demandée : le document revient au déposant.')).toBeInTheDocument();
+    }, 30000);
+
     it('présente la file du valideur, prend en charge puis rejette avec un motif', async () => {
         const user = userEvent.setup();
         vi.mocked(takeDocument).mockResolvedValue({ document: { ...DOC, status: 'verification', status_label: 'En cours de vérification' }, message: 'Document pris en charge : en cours de vérification.' });

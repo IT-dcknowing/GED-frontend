@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Switch } from '@/components/ui/Switch';
 import { useToast } from '@/components/ui/Toast';
+import { useValidationCircuits } from '@/features/settings/CircuitsCard';
 import { SettingsCard } from '@/features/settings/SettingsCard';
 import { codeHint } from '@/lib/codes';
 import { serverFieldErrors } from '@/lib/serverErrors';
@@ -34,6 +35,9 @@ export function TypesCard({ data }: { data: SettingsOverview }) {
     const rows = category === '' ? data.types : data.types.filter((t) => String(t.category?.id ?? '') === category);
     const categories = data.categories.filter((c) => data.types.some((t) => t.category?.id === c.id));
     const editable = data.can.documentary;
+    const circuits = useValidationCircuits(editable).data?.data;
+    const defaultCircuit = circuits?.find((c) => c.is_default);
+    const circuitName = (t: SettingsType) => circuits?.find((c) => c.id === (t.validation_circuit_id ?? defaultCircuit?.id))?.name;
 
     return (
         <SettingsCard
@@ -84,7 +88,7 @@ export function TypesCard({ data }: { data: SettingsOverview }) {
                                 <td className="px-3 py-2 font-medium text-ink">{t.name}</td>
                                 <td className="hidden px-3 py-2 text-ink-2 md:table-cell">{t.category?.name ?? ''}</td>
                                 <td className="hidden px-3 py-2 text-[12px] text-ink-3 xl:table-cell">{t.target ? (targetLabel.get(t.target) ?? t.target) : ''}</td>
-                                <td className="px-3 py-2">{t.requires_validation ? <Badge tone="gold">Validation requise</Badge> : <Badge tone="grey">Dépôt direct</Badge>}</td>
+                                <td className="px-3 py-2">{t.requires_validation ? <Badge tone="gold">{circuitName(t) ?? 'Validation requise'}</Badge> : <Badge tone="grey">Dépôt direct</Badge>}</td>
                                 <td className="px-3 py-2">{t.is_active ? <Badge tone="green">Actif</Badge> : <Badge tone="grey">Désactivé</Badge>}</td>
                                 <td className="px-3 py-2 text-right">
                                     {editable && (
@@ -121,7 +125,10 @@ function TypeDialog({ editing, data, onClose }: { editing: Editing; data: Settin
     const [name, setName] = useState('');
     const [categoryId, setCategoryId] = useState<number | ''>('');
     const [target, setTarget] = useState('');
-    const [validation, setValidation] = useState(false);
+    const circuits = useValidationCircuits(Boolean(editing)).data?.data;
+    const defaultId = circuits?.find((c) => c.is_default)?.id ?? null;
+    /** '' : dépôt direct ; 'default' : circuit par défaut ; sinon l'identifiant du circuit. */
+    const [circuit, setCircuit] = useState<string>('');
     const [active, setActive] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -129,22 +136,32 @@ function TypeDialog({ editing, data, onClose }: { editing: Editing; data: Settin
         setError(null);
         if (editing?.mode === 'edit') {
             setName(editing.type.name);
-            setValidation(editing.type.requires_validation);
+            setCircuit(editing.type.requires_validation ? (editing.type.validation_circuit_id ? String(editing.type.validation_circuit_id) : 'default') : '');
             setActive(editing.type.is_active);
         } else if (editing?.mode === 'create') {
             setName('');
             setCategoryId('');
             setTarget('');
-            setValidation(false);
+            setCircuit('');
             setActive(true);
         }
     }, [editing]);
 
+    // Circuit par défaut choisi alors que la liste n'est pas chargée : la validation suffit au serveur.
+    const circuitChoice = () =>
+        circuit === ''
+            ? { requires_validation: false, validation_circuit_id: null }
+            : circuit === 'default'
+              ? defaultId !== null
+                  ? { requires_validation: true, validation_circuit_id: defaultId }
+                  : { requires_validation: true }
+              : { requires_validation: true, validation_circuit_id: Number(circuit) };
+
     const save = useMutation({
         mutationFn: () =>
             editing?.mode === 'edit'
-                ? updateDocumentType(editing.type.id, { name: name.trim(), requires_validation: validation, is_active: active })
-                : createDocumentType({ document_category_id: Number(categoryId), name, target, requires_validation: validation }),
+                ? updateDocumentType(editing.type.id, { name: name.trim(), ...circuitChoice(), is_active: active })
+                : createDocumentType({ document_category_id: Number(categoryId), name, target, ...circuitChoice() }),
         onSuccess: (type) => {
             void client.invalidateQueries({ queryKey: ['settings'] });
             void client.invalidateQueries({ queryKey: ['explorer'] });
@@ -225,13 +242,25 @@ function TypeDialog({ editing, data, onClose }: { editing: Editing; data: Settin
                         </label>
                     </>
                 )}
-                <div className="flex items-center justify-between gap-3 rounded-lg bg-naturel px-3 py-2">
-                    <span className="text-[13px] text-ink">
-                        Validation requise
-                        <span className="block text-[11.5px] text-ink-3">Les dépôts de ce type passent par le circuit de validation.</span>
-                    </span>
-                    <Switch label="Validation requise" checked={validation} onChange={setValidation} />
-                </div>
+                <label className="text-xs font-semibold text-ink-2">
+                    Circuit de validation
+                    <Select
+                        aria-label="Circuit de validation"
+                        className="mt-1"
+                        value={circuit === 'default' && defaultId !== null ? String(defaultId) : circuit}
+                        onChange={(e) => setCircuit(e.target.value)}
+                    >
+                        <option value="">Aucun : dépôt direct, sans validation</option>
+                        {circuits
+                            ? circuits.map((c) => (
+                                  <option key={c.id} value={String(c.id)}>
+                                      {c.name} ({c.steps.length} étape{c.steps.length > 1 ? 's' : ''})
+                                  </option>
+                              ))
+                            : <option value="default">Circuit par défaut</option>}
+                    </Select>
+                    <span className="mt-1 block font-normal text-ink-3">Les dépôts de ce type suivent ce circuit, étape par étape. Les circuits se règlent dans « Circuits de validation ».</span>
+                </label>
                 {!creating && (
                     <div className="flex items-center justify-between gap-3 rounded-lg bg-naturel px-3 py-2">
                         <span className="text-[13px] text-ink">

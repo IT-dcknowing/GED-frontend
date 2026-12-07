@@ -23,6 +23,8 @@ export type SettingsType = {
     code: string;
     name: string;
     requires_validation: boolean;
+    /** Circuit suivi ; null avec une validation requise : circuit par défaut de l'organisation. */
+    validation_circuit_id?: number | null;
     is_active: boolean;
     space: 'client' | 'cabinet';
     target: string | null;
@@ -74,7 +76,7 @@ export async function renameCategory(id: number, name: string): Promise<void> {
 }
 
 /** Le code est généré par le serveur à partir du libellé (02/12/2026). */
-export type NewTypePayload = { document_category_id: number; code?: string; name: string; target: string; requires_validation: boolean };
+export type NewTypePayload = { document_category_id: number; code?: string; name: string; target: string; requires_validation: boolean; validation_circuit_id?: number | null };
 
 export async function createDocumentType(payload: NewTypePayload): Promise<SettingsType> {
     const { data } = await api.post<{ data: SettingsType }>('/document-types', { ...payload, ...(payload.code ? { code: payload.code.trim().toUpperCase() } : {}), name: payload.name.trim() });
@@ -82,7 +84,7 @@ export async function createDocumentType(payload: NewTypePayload): Promise<Setti
     return data.data;
 }
 
-export async function updateDocumentType(id: number, changes: Partial<Pick<SettingsType, 'name' | 'requires_validation' | 'is_active'>>): Promise<SettingsType> {
+export async function updateDocumentType(id: number, changes: Partial<Pick<SettingsType, 'name' | 'requires_validation' | 'validation_circuit_id' | 'is_active'>>): Promise<SettingsType> {
     const { data } = await api.patch<{ data: SettingsType }>(`/document-types/${id}`, changes);
 
     return data.data;
@@ -101,4 +103,45 @@ export async function computeName(input: NamingInput): Promise<string> {
     });
 
     return data.file_name;
+}
+
+/*
+| Circuits de validation réutilisables (07/12/2026, série 2, point 4) : une suite d'étapes, chacune
+| avec son valideur. Les documents déjà soumis gardent le circuit tel qu'il était à leur soumission.
+*/
+
+export type ApproverType = 'perimeter' | 'department_manager' | 'role';
+
+export type CircuitStep = { label: string; type: ApproverType; role: string | null; type_label?: string; role_label?: string | null };
+
+export type ValidationCircuit = { id: number; name: string; is_default: boolean; types: number; steps: CircuitStep[] };
+
+export type CircuitCatalogue = {
+    data: ValidationCircuit[];
+    approver_types: { value: ApproverType; label: string }[];
+    roles: { name: string; label: string }[];
+    max_steps: number;
+};
+
+export type CircuitPayload = { name: string; steps: { label: string; type: ApproverType; role: string | null }[] };
+
+export async function fetchValidationCircuits(): Promise<CircuitCatalogue> {
+    const { data } = await api.get<CircuitCatalogue>('/settings/validation-circuits');
+
+    return data;
+}
+
+export async function saveValidationCircuit(id: number | null, payload: CircuitPayload): Promise<{ circuit: ValidationCircuit; message: string }> {
+    const body = { name: payload.name.trim(), steps: payload.steps.map((s) => ({ label: s.label.trim(), type: s.type, role: s.type === 'role' ? s.role : null })) };
+    const { data } = id === null
+        ? await api.post<{ data: ValidationCircuit; message: string }>('/settings/validation-circuits', body)
+        : await api.put<{ data: ValidationCircuit; message: string }>(`/settings/validation-circuits/${id}`, body);
+
+    return { circuit: data.data, message: data.message };
+}
+
+export async function deleteValidationCircuit(id: number): Promise<string> {
+    const { data } = await api.delete<{ message: string }>(`/settings/validation-circuits/${id}`);
+
+    return data.message;
 }

@@ -18,6 +18,7 @@ const TAB_LABELS: Record<ValidationTab, { validator: string; depositor: string }
     attente: { validator: 'En attente', depositor: 'En attente' },
     verification: { validator: 'En cours de vérification', depositor: 'En vérification' },
     valide: { validator: 'Validés', depositor: 'Validés' },
+    correction: { validator: 'À corriger', depositor: 'À corriger' },
     rejete: { validator: 'Rejetés', depositor: 'Rejetés' },
     brouillon: { validator: 'Mes brouillons', depositor: 'Brouillons' },
 };
@@ -57,13 +58,13 @@ export function ValidationsPage() {
                     <span>
                         {validator ? (
                             <>
-                                <strong className="font-semibold text-ebene">Circuit :</strong> En attente, puis En cours de vérification, puis Validé ou Rejeté (motif obligatoire). Chaque décision est
-                                historisée avec son auteur et sa date. Personne ne valide son propre dépôt.
+                                <strong className="font-semibold text-ebene">Circuit :</strong> chaque type suit son circuit, étape par étape. À chaque étape : approuver, demander une correction ou
+                                rejeter (motif obligatoire). Chaque décision est historisée avec son auteur et sa date. Personne ne valide son propre dépôt.
                             </>
                         ) : (
                             <>
                                 <strong className="font-semibold text-ebene">Suivi de vos dépôts.</strong> Vous n'avez pas le droit de valider : cette vue vous permet de suivre vos soumissions, de
-                                soumettre vos brouillons et de corriger un document rejeté.
+                                soumettre vos brouillons et de corriger un document à corriger ou rejeté.
                             </>
                         )}
                     </span>
@@ -117,7 +118,7 @@ export function ValidationsPage() {
                         <span className="mb-2 flex size-16 items-center justify-center rounded-[18px] border border-dashed border-contour bg-linear-135 from-sable to-naturel text-or">
                             <Inbox aria-hidden="true" className="size-7" />
                         </span>
-                        <h2 className="text-[15px] font-bold">{current === 'rejete' ? 'Aucun document rejeté' : 'Aucun document à afficher'}</h2>
+                        <h2 className="text-[15px] font-bold">{current === 'rejete' ? 'Aucun document rejeté' : current === 'correction' ? 'Aucun document à corriger' : 'Aucun document à afficher'}</h2>
                         <p className="max-w-[440px] text-[12.5px] text-ink-2">
                             {validator
                                 ? 'Aucun document dans cet état dans votre périmètre.'
@@ -172,6 +173,7 @@ export function ValidationsPage() {
                                             </td>
                                             <td className="px-3 py-2.5">
                                                 <StatusBadge document={doc} />
+                                                <StepHint document={doc} />
                                             </td>
                                             <td className="px-3 py-2 text-right">
                                                 <Button size="sm" variant="secondary" onClick={() => setReviewing(doc)} icon={<Eye aria-hidden="true" className="size-3.5" />}>
@@ -193,5 +195,21 @@ export function ValidationsPage() {
 
             <ReviewDialog document={reviewing} onClose={() => setReviewing(null)} />
         </div>
+    );
+}
+
+/** Étape en cours d'un circuit à plusieurs étapes (« Étape 2/3 · Visa de la Direction »). */
+export function StepHint({ document }: { document: ExplorerDocument }) {
+    const v = document.validation;
+    if (!v?.step || !['attente', 'verification'].includes(document.status)) return null;
+    const total = v.steps?.length ?? 0;
+    if (total < 2 && !v.step_fallback) return null;
+
+    return (
+        <span className="mt-1 block text-[11px] whitespace-nowrap text-ink-3">
+            {total > 1 ? `Étape ${v.step}/${total}` : 'Étape unique'}
+            {v.step_label ? ` · ${v.step_label}` : ''}
+            {v.step_fallback ? ' (Direction)' : ''}
+        </span>
     );
 }

@@ -1,9 +1,9 @@
-import { CircleCheck, CircleX, Eye, RefreshCw, Send, Stamp } from 'lucide-react';
+import { CircleCheck, CircleX, Eye, PenLine, RefreshCw, Send, Stamp } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { apiErrorMessage } from '@/api/client';
 import type { ExplorerDocument } from '@/api/explorer';
-import { REJECT_REASON_MIN } from '@/api/validations';
+import { REJECT_REASON_MIN, type Decision } from '@/api/validations';
 import { FormAlert } from '@/components/form/FormAlert';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -15,14 +15,33 @@ import { StatusBadge } from '@/features/validations/StatusBadge';
 import { useDecisions, useValidationActions } from '@/features/validations/useValidations';
 import { formatDate, formatDateTime } from '@/lib/format';
 
-/** Rejet motivé (RG-10) : 10 caractères au moins. */
-function RejectDialog({
+const REASON_COPY = {
+    reject: {
+        title: 'Rejeter le document',
+        intro: 'le rejet arrête le circuit. Le déposant pourra déposer une nouvelle version, qui repartira de la première étape.',
+        field: 'Motif du rejet',
+        placeholder: 'Expliquez précisément la raison du rejet',
+        confirm: 'Confirmer le rejet',
+    },
+    correction: {
+        title: 'Demander une correction',
+        intro: 'le document revient au déposant avec le statut « À corriger ». Une fois corrigé, il repart de la première étape du circuit.',
+        field: 'Correction attendue',
+        placeholder: 'Décrivez précisément ce qui doit être corrigé',
+        confirm: 'Demander la correction',
+    },
+} as const;
+
+/** Rejet ou demande de correction motivés (RG-10) : 10 caractères au moins. */
+function ReasonDialog({
+    kind,
     document,
     loading,
     error,
     onConfirm,
     onClose,
 }: {
+    kind: 'reject' | 'correction';
     document: ExplorerDocument | null;
     loading: boolean;
     error: string | null;
@@ -32,43 +51,81 @@ function RejectDialog({
     const [reason, setReason] = useState('');
     useEffect(() => setReason(''), [document]);
     const tooShort = reason.trim().length < REJECT_REASON_MIN;
+    const copy = REASON_COPY[kind];
+    const Icon = kind === 'reject' ? CircleX : PenLine;
 
     return (
         <Modal
             open={document !== null}
             onClose={onClose}
-            icon={CircleX}
-            tone="danger"
-            title="Rejeter le document"
+            icon={Icon}
+            tone={kind === 'reject' ? 'danger' : 'gold'}
+            title={copy.title}
             subtitle={document?.name}
             footer={
                 <>
                     <Button variant="secondary" onClick={onClose} disabled={loading}>
                         Annuler
                     </Button>
-                    <Button variant="danger" onClick={() => onConfirm(reason)} loading={loading} disabled={tooShort} icon={<CircleX aria-hidden="true" className="size-3.5" />}>
-                        Confirmer le rejet
+                    <Button
+                        variant={kind === 'reject' ? 'danger' : 'primary'}
+                        onClick={() => onConfirm(reason)}
+                        loading={loading}
+                        disabled={tooShort}
+                        icon={<Icon aria-hidden="true" className="size-3.5" />}
+                    >
+                        {copy.confirm}
                     </Button>
                 </>
             }
         >
             {error && <FormAlert tone="error">{error}</FormAlert>}
             <p className="mb-3 text-[13px] leading-relaxed text-ink-2">
-                <strong>Motif obligatoire :</strong> le rejet doit comporter un motif. Le déposant pourra corriger le document et soumettre une nouvelle version.
+                <strong>Motif obligatoire :</strong> {copy.intro}
             </p>
             <label className="block">
                 <span className="mb-[5px] block text-xs font-semibold text-ink-2">
-                    Motif du rejet <b className="text-danger">*</b>
+                    {copy.field} <b className="text-danger">*</b>
                 </span>
                 <textarea
                     value={reason}
                     maxLength={500}
                     onChange={(event) => setReason(event.target.value)}
-                    placeholder={`Expliquez précisément la raison du rejet (${REJECT_REASON_MIN} caractères au moins)`}
+                    placeholder={`${copy.placeholder} (${REJECT_REASON_MIN} caractères au moins)`}
                     className="min-h-[90px] w-full rounded-[9px] border border-line bg-white px-3 py-2 text-[13.5px] placeholder:text-ink-3 focus:border-or focus:shadow-[0_0_0_3px_rgba(201,162,39,0.14)] focus:outline-none"
                 />
             </label>
         </Modal>
+    );
+}
+
+/** Progression du circuit : étapes passées, étape en cours, étapes à venir. */
+function CircuitSteps({ document }: { document: ExplorerDocument }) {
+    const v = document.validation;
+    const steps = v?.steps ?? [];
+    if (steps.length === 0) return null;
+    const active = ['attente', 'verification'].includes(document.status);
+    const position = v?.step ?? 1;
+
+    return (
+        <ol aria-label="Étapes du circuit" className="mb-4 flex flex-wrap items-center gap-1.5 text-[11.5px]">
+            {steps.map((label, index) => {
+                const n = index + 1;
+                const done = document.status === 'valide' || (active && n < position);
+                const current = active && n === position;
+
+                return (
+                    <li
+                        key={`${n}-${label}`}
+                        aria-current={current ? 'step' : undefined}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold ${current ? 'border-or bg-sable text-ebene' : done ? 'border-ok/30 bg-ok-bg text-ok' : 'border-line-soft bg-naturel text-ink-3'}`}
+                    >
+                        <span className="tabular-nums">{n}.</span> {label}
+                        {current && v?.step_fallback && <span className="font-normal">(Direction)</span>}
+                    </li>
+                );
+            })}
+        </ol>
     );
 }
 
@@ -82,8 +139,8 @@ export function ReviewDialog({ document, onClose }: { document: ExplorerDocument
     const addVersion = useAddVersion();
     const [current, setCurrent] = useState<ExplorerDocument | null>(document);
     const [error, setError] = useState<string | null>(null);
-    const [rejecting, setRejecting] = useState(false);
-    const [rejectError, setRejectError] = useState<string | null>(null);
+    const [reasonKind, setReasonKind] = useState<'reject' | 'correction' | null>(null);
+    const [reasonError, setReasonError] = useState<string | null>(null);
     const [correcting, setCorrecting] = useState(false);
     const [versionError, setVersionError] = useState<string | null>(null);
     const [viewing, setViewing] = useState(false);
@@ -97,6 +154,10 @@ export function ReviewDialog({ document, onClose }: { document: ExplorerDocument
 
     const decisions = <Decisions documentId={current.id} />;
     const busy = actions.take.isPending || actions.approve.isPending || actions.submit.isPending;
+    const askReason = (kind: 'reject' | 'correction') => {
+        setReasonError(null);
+        setReasonKind(kind);
+    };
     const done = (result: { document: ExplorerDocument; message: string }, tone: 'success' | 'info' | 'error' = 'success') => {
         setCurrent(result.document);
         setError(null);
@@ -105,7 +166,9 @@ export function ReviewDialog({ document, onClose }: { document: ExplorerDocument
     const fail = (e: unknown) => setError(apiErrorMessage(e));
 
     const canValidate = Boolean(current.can.validate);
-    const canCorrect = current.status === 'rejete' && Boolean(current.validation?.own_deposit) && Boolean(current.can.add_version);
+    const canCorrect = ['rejete', 'correction'].includes(current.status) && Boolean(current.validation?.own_deposit) && Boolean(current.can.add_version);
+    const steps = current.validation?.steps ?? [];
+    const multiStep = steps.length > 1;
     const rows: [string, string][] = [
         ['Déposant', [current.depositor, formatDateTime(current.deposited_at)].filter(Boolean).join(', ')],
         [current.space === 'cabinet' ? 'Espace' : 'Client', current.space === 'cabinet' ? 'Espace Cabinet' : current.client ? `${current.client.code} · ${current.client.name}` : ''],
@@ -114,12 +177,15 @@ export function ReviewDialog({ document, onClose }: { document: ExplorerDocument
         ['Date du document', formatDate(current.document_date)],
         ['Version', `v${current.versions_count}`],
         ...(current.validation?.validator ? ([['Valideur', current.validation.validator]] as [string, string][]) : []),
+        ...(multiStep && current.validation?.step && ['attente', 'verification'].includes(current.status)
+            ? ([['Étape en cours', `${current.validation.step}/${steps.length} · ${current.validation.step_label ?? ''}`]] as [string, string][])
+            : []),
     ];
 
     return (
         <>
             <Modal
-                open={!rejecting && !correcting && !viewing}
+                open={reasonKind === null && !correcting && !viewing}
                 onClose={onClose}
                 icon={Stamp}
                 tone="gold"
@@ -134,7 +200,7 @@ export function ReviewDialog({ document, onClose }: { document: ExplorerDocument
                         </Button>
                         {current.can.submit && (
                             <Button onClick={() => actions.submit.mutate(current.id, { onSuccess: (r) => done(r), onError: fail })} loading={actions.submit.isPending} icon={<Send aria-hidden="true" className="size-3.5" />}>
-                                Soumettre à validation
+                                {current.status === 'correction' ? 'Soumettre de nouveau' : 'Soumettre à validation'}
                             </Button>
                         )}
                         {canCorrect && (
@@ -148,13 +214,18 @@ export function ReviewDialog({ document, onClose }: { document: ExplorerDocument
                             </Button>
                         )}
                         {canValidate && (
-                            <Button variant="danger" onClick={() => { setRejectError(null); setRejecting(true); }} disabled={busy} icon={<CircleX aria-hidden="true" className="size-3.5" />}>
+                            <Button variant="danger" onClick={() => askReason('reject')} disabled={busy} icon={<CircleX aria-hidden="true" className="size-3.5" />}>
                                 Rejeter
                             </Button>
                         )}
                         {canValidate && (
+                            <Button variant="secondary" onClick={() => askReason('correction')} disabled={busy} icon={<PenLine aria-hidden="true" className="size-3.5" />}>
+                                Demander une correction
+                            </Button>
+                        )}
+                        {canValidate && (
                             <Button onClick={() => actions.approve.mutate(current.id, { onSuccess: (r) => done(r), onError: fail })} disabled={busy} loading={actions.approve.isPending} icon={<CircleCheck aria-hidden="true" className="size-3.5" />}>
-                                Approuver
+                                {multiStep && (current.validation?.step ?? 1) < steps.length ? 'Approuver cette étape' : 'Approuver'}
                             </Button>
                         )}
                     </>
@@ -164,6 +235,11 @@ export function ReviewDialog({ document, onClose }: { document: ExplorerDocument
                 {current.status === 'rejete' && current.validation?.reject_reason && (
                     <FormAlert tone="error">
                         <strong>Rejeté, motif :</strong> {current.validation.reject_reason}
+                    </FormAlert>
+                )}
+                {current.status === 'correction' && current.validation?.reject_reason && (
+                    <FormAlert tone="info">
+                        <strong>Correction demandée :</strong> {current.validation.reject_reason}
                     </FormAlert>
                 )}
                 {current.validation?.own_deposit && ['attente', 'verification'].includes(current.status) && (
@@ -177,6 +253,7 @@ export function ReviewDialog({ document, onClose }: { document: ExplorerDocument
                         Voir le document
                     </Button>
                 </div>
+                <CircuitSteps document={current} />
                 <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-[12.5px]">
                     {rows
                         .filter(([, value]) => value)
@@ -191,20 +268,21 @@ export function ReviewDialog({ document, onClose }: { document: ExplorerDocument
                 {decisions}
             </Modal>
 
-            <RejectDialog
-                document={rejecting ? current : null}
-                loading={actions.reject.isPending}
-                error={rejectError}
-                onClose={() => setRejecting(false)}
+            <ReasonDialog
+                kind={reasonKind ?? 'reject'}
+                document={reasonKind !== null ? current : null}
+                loading={actions.reject.isPending || actions.correction.isPending}
+                error={reasonError}
+                onClose={() => setReasonKind(null)}
                 onConfirm={(reason) =>
-                    actions.reject.mutate(
+                    (reasonKind === 'correction' ? actions.correction : actions.reject).mutate(
                         { id: current.id, reason },
                         {
                             onSuccess: (r) => {
-                                setRejecting(false);
-                                done(r, 'error');
+                                setReasonKind(null);
+                                done(r, reasonKind === 'correction' ? 'info' : 'error');
                             },
-                            onError: (e) => setRejectError(apiErrorMessage(e)),
+                            onError: (e) => setReasonError(apiErrorMessage(e)),
                         },
                     )
                 }
@@ -234,6 +312,13 @@ export function ReviewDialog({ document, onClose }: { document: ExplorerDocument
     );
 }
 
+const DECISION_TONES: Partial<Record<Decision['action'], string>> = {
+    rejet: 'border-danger/25 bg-danger-bg',
+    validation: 'border-ok/25 bg-ok-bg',
+    etape_validee: 'border-ok/20 bg-ok-bg/60',
+    correction: 'border-contour/60 bg-sable',
+};
+
 function Decisions({ documentId }: { documentId: number }) {
     const { data, isLoading, isError } = useDecisions(documentId);
 
@@ -244,10 +329,13 @@ function Decisions({ documentId }: { documentId: number }) {
     return (
         <ol aria-label="Historique des décisions" className="flex flex-col gap-2">
             {data.map((d) => (
-                <li key={d.id} className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-[12.5px] ${d.action === 'rejet' ? 'border-danger/25 bg-danger-bg' : d.action === 'validation' ? 'border-ok/25 bg-ok-bg' : 'border-line-soft bg-naturel'}`}>
-                    <span className="shrink-0 font-bold text-ink">{d.label}</span>
+                <li key={d.id} className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-[12.5px] ${DECISION_TONES[d.action] ?? 'border-line-soft bg-naturel'}`}>
+                    <span className="shrink-0 font-bold text-ink">
+                        {d.label}
+                        {d.step_label && <span className="block text-[11px] font-medium text-ink-3">Étape {d.step} · {d.step_label}</span>}
+                    </span>
                     <span className="min-w-0 flex-1 text-ink-2">
-                        <b className="font-semibold text-ink">{d.user ?? 'Compte supprimé'}</b>, {formatDateTime(d.created_at)} · v{d.version}
+                        <b className="font-semibold text-ink">{d.user ?? (d.action === 'etape_passee' ? 'Automatique' : 'Compte supprimé')}</b>, {formatDateTime(d.created_at)} · v{d.version}
                         {d.reason && <span className="block">Motif : {d.reason}</span>}
                     </span>
                 </li>

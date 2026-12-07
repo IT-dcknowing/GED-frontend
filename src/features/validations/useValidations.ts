@@ -5,6 +5,7 @@ import {
     listDecisions,
     listValidations,
     rejectDocument,
+    requestCorrection,
     submitDocument,
     takeDocument,
     validationSummary,
@@ -38,5 +39,6 @@ export function useValidationActions() {
         take: useMutation({ mutationFn: (id: number) => takeDocument(id), onSuccess }),
         approve: useMutation({ mutationFn: (id: number) => approveDocument(id), onSuccess }),
         reject: useMutation({ mutationFn: ({ id, reason }: { id: number; reason: string }) => rejectDocument(id, reason), onSuccess }),
+        correction: useMutation({ mutationFn: ({ id, reason }: { id: number; reason: string }) => requestCorrection(id, reason), onSuccess }),
     };
 }
