@@ -14,7 +14,7 @@ function httpError(status: number, data: unknown): AxiosError {
 }
 
 function zone() {
-    return screen.getByLabelText('Notifications');
+    return screen.getByLabelText('Messages de l’application');
 }
 
 afterEach(() => {

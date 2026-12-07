@@ -254,10 +254,43 @@ describe('recherche et filtres', () => {
 });
 
 describe('création d’un compte', () => {
-    it('crée le compte puis affiche le mot de passe temporaire une seule fois', async () => {
+    it('crée le compte et envoie les identifiants par e-mail, sans jamais afficher le mot de passe', async () => {
         const user = userEvent.setup();
-        vi.mocked(createUser).mockResolvedValue({ user: { ...FATOU, id: 9, name: 'Claire Mensah', email: 'c.mensah@exemple.test' }, temporaryPassword: 'Tmp7kQ9xWz2Lmn' });
-        const writeText = vi.spyOn(navigator.clipboard, 'writeText');
+        vi.mocked(createUser).mockResolvedValue({
+            user: { ...FATOU, id: 9, name: 'Claire Mensah', email: 'c.mensah@exemple.test' },
+            credentialsSent: true,
+            message: 'Compte créé. Les identifiants de connexion ont été envoyés par e-mail à c.mensah@exemple.test.',
+        });
+        renderApp(PATH);
+
+        await user.click(await screen.findByRole('button', { name: 'Ajouter un utilisateur' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Nouveau compte' });
+        await user.type(within(dialog).getByLabelText('Nom complet'), 'Claire Mensah');
+        await user.type(within(dialog).getByLabelText('Adresse e-mail professionnelle'), 'c.mensah@exemple.test');
+        await user.selectOptions(within(dialog).getByLabelText('Rôle'), 'auditeur');
+        expect(dialog).toHaveTextContent('envoyé directement par e-mail à la personne');
+        await user.click(within(dialog).getByRole('button', { name: 'Créer le compte' }));
+
+        const notice = await within(screen.getByLabelText('Messages de l’application')).findByRole('status');
+        expect(notice).toHaveTextContent('Compte créé');
+        expect(notice).toHaveTextContent('envoyés par e-mail à c.mensah@exemple.test');
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(screen.queryByLabelText('Mot de passe temporaire')).not.toBeInTheDocument();
+        expect(vi.mocked(createUser).mock.calls[0]?.[0]).toEqual({
+            name: 'Claire Mensah',
+            email: 'c.mensah@exemple.test',
+            role: 'auditeur',
+            department_id: null,
+        });
+    });
+
+    it('avertit quand la messagerie n’a pas pu envoyer les identifiants', async () => {
+        const user = userEvent.setup();
+        vi.mocked(createUser).mockResolvedValue({
+            user: { ...FATOU, id: 9, name: 'Claire Mensah', email: 'c.mensah@exemple.test' },
+            credentialsSent: false,
+            message: 'Compte créé. L\'e-mail des identifiants n\'a pas pu être envoyé : vérifiez la messagerie du serveur, puis utilisez « Renvoyer les identifiants » sur ce compte.',
+        });
         renderApp(PATH);
 
         await user.click(await screen.findByRole('button', { name: 'Ajouter un utilisateur' }));
@@ -267,22 +300,9 @@ describe('création d’un compte', () => {
         await user.selectOptions(within(dialog).getByLabelText('Rôle'), 'auditeur');
         await user.click(within(dialog).getByRole('button', { name: 'Créer le compte' }));
 
-        const passwordDialog = await screen.findByRole('dialog', { name: 'Compte créé' });
-        expect(vi.mocked(createUser).mock.calls[0]?.[0]).toEqual({
-            name: 'Claire Mensah',
-            email: 'c.mensah@exemple.test',
-            role: 'auditeur',
-            department_id: null,
-        });
-        expect(within(passwordDialog).getByLabelText('Mot de passe temporaire')).toHaveTextContent('Tmp7kQ9xWz2Lmn');
-        expect(within(passwordDialog).getByText(/ne sera plus jamais affiché/)).toBeInTheDocument();
-
-        await user.click(within(passwordDialog).getByRole('button', { name: 'Copier' }));
-        expect(writeText).toHaveBeenCalledWith('Tmp7kQ9xWz2Lmn');
-        expect(within(passwordDialog).getByRole('button', { name: 'Copié' })).toBeInTheDocument();
-
-        await user.click(within(passwordDialog).getByRole('button', { name: "J'ai transmis le mot de passe" }));
-        await waitFor(() => expect(screen.queryByText('Tmp7kQ9xWz2Lmn')).not.toBeInTheDocument());
+        const warning = await within(screen.getByLabelText('Messages de l’application')).findByRole('alert');
+        expect(warning).toHaveTextContent('Identifiants non envoyés');
+        expect(warning).toHaveTextContent('Renvoyer les identifiants');
     });
 
     it('affiche sur le bon champ l’erreur renvoyée par le serveur', async () => {

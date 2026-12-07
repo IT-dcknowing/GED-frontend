@@ -1,7 +1,7 @@
 import { Plus, Search, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import type { AdminUser, UserFilters } from "@/api/admin";
+import type { AdminUser, CredentialsOutcome, UserFilters } from "@/api/admin";
 import { apiErrorMessage } from "@/api/client";
 import { FormAlert } from "@/components/form/FormAlert";
 import { Select } from "@/components/form/SelectField";
@@ -11,7 +11,6 @@ import { Pagination } from "@/components/ui/Pagination";
 import { useToast } from "@/components/ui/Toast";
 import { GroupsPanel } from "@/features/admin/users/GroupsPanel";
 import { LoginRulesPanel } from "@/features/admin/users/LoginRulesPanel";
-import { TemporaryPasswordDialog } from "@/features/admin/users/TemporaryPasswordDialog";
 import { UserDetailsDialog } from "@/features/admin/users/UserDetailsDialog";
 import { UserFormDialog } from "@/features/admin/users/UserFormDialog";
 import { UsersTable } from "@/features/admin/users/UsersTable";
@@ -27,13 +26,6 @@ import { useCompanies } from "@/features/admin/companies/useCompaniesModule";
 import { useCurrentUser } from "@/features/auth/useAuth";
 
 type Tab = "groupes" | "utilisateurs" | "regles";
-
-type TemporaryPassword = {
-    name: string;
-    email: string;
-    password: string;
-    context: "created" | "reset";
-};
 
 /** Module « Utilisateurs et rôles » (maquette : vUsers), réservé à la permission users.manage. */
 export function UsersPage() {
@@ -60,7 +52,6 @@ export function UsersPage() {
         undefined,
     );
     const [detailsId, setDetailsId] = useState<number | null>(null);
-    const [temporary, setTemporary] = useState<TemporaryPassword | null>(null);
     const [toDeactivate, setToDeactivate] = useState<AdminUser | null>(null);
     const [toReset, setToReset] = useState<AdminUser | null>(null);
 
@@ -85,6 +76,15 @@ export function UsersPage() {
 
     const showError = (title: string, error: unknown) =>
         toast({ tone: "error", title, message: apiErrorMessage(error) });
+
+    // Identifiants envoyés par e-mail au titulaire (le mot de passe n'est jamais affiché) ; échec de la
+    // messagerie : avertissement, « Renvoyer les identifiants » une fois la messagerie rétablie.
+    const announceCredentials = (title: string, sent: CredentialsOutcome) =>
+        toast(
+            sent.credentialsSent
+                ? { tone: "success", title, message: sent.message }
+                : { tone: "warning", title: "Identifiants non envoyés", message: sent.message },
+        );
 
     const toggleActive = (user: AdminUser, active: boolean) => {
         if (!active) {
@@ -128,14 +128,9 @@ export function UsersPage() {
         if (!toReset) return;
         const user = toReset;
         resetPassword.mutate(user.id, {
-            onSuccess: (password) => {
+            onSuccess: (sent) => {
                 setDetailsId(null);
-                setTemporary({
-                    name: user.name,
-                    email: user.email,
-                    password,
-                    context: "reset",
-                });
+                announceCredentials("Identifiants renvoyés", sent);
             },
             onError: (error) => showError("Réinitialisation impossible", error),
             onSettled: () => setToReset(null),
@@ -352,14 +347,9 @@ export function UsersPage() {
                     (company) => company.is_active,
                 )}
                 onClose={() => setFormUser(undefined)}
-                onCreated={(user, password) => {
+                onCreated={(_user, sent) => {
                     setFormUser(undefined);
-                    setTemporary({
-                        name: user.name,
-                        email: user.email,
-                        password,
-                        context: "created",
-                    });
+                    announceCredentials("Compte créé", sent);
                 }}
                 onUpdated={(user) => {
                     setFormUser(undefined);
@@ -381,11 +371,6 @@ export function UsersPage() {
                 onResetPassword={setToReset}
                 onUnlock={doUnlock}
                 unlocking={unlock.isPending}
-            />
-
-            <TemporaryPasswordDialog
-                data={temporary}
-                onClose={() => setTemporary(null)}
             />
 
             <ConfirmDialog
@@ -410,19 +395,21 @@ export function UsersPage() {
 
             <ConfirmDialog
                 open={toReset !== null}
-                title="Générer un nouveau mot de passe temporaire ?"
+                title="Renvoyer de nouveaux identifiants ?"
                 subtitle={
                     toReset ? `${toReset.name} · ${toReset.email}` : undefined
                 }
-                confirmLabel="Générer"
+                confirmLabel="Générer et envoyer"
                 loading={resetPassword.isPending}
                 onConfirm={confirmReset}
                 onCancel={() => setToReset(null)}
             >
-                L'ancien mot de passe ne fonctionnera plus,{" "}
+                Un nouveau mot de passe sera généré et{" "}
+                <strong>envoyé par e-mail à la personne</strong> : il ne vous
+                sera pas affiché. L'ancien mot de passe ne fonctionnera plus,{" "}
                 <strong>toutes les sessions de ce compte seront fermées</strong>{" "}
                 et un éventuel verrouillage sera levé. La personne devra choisir
-                un nouveau mot de passe à sa prochaine connexion.
+                son propre mot de passe à sa prochaine connexion.
             </ConfirmDialog>
         </div>
     );

@@ -61,7 +61,7 @@ async function fill(label: string | RegExp, value: string) {
 }
 
 /** Zone des notifications globales (point 18) et messages affichés sur la page, hors notifications. */
-const toasts = () => screen.getByLabelText('Notifications');
+const toasts = () => screen.getByLabelText('Messages de l’application');
 async function onPage(role: 'alert' | 'status'): Promise<HTMLElement> {
     const found = (await screen.findAllByRole(role)).filter((el) => !toasts().contains(el));
     expect(found).toHaveLength(1);

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import type { AdminUser } from '@/api/admin';
+import type { AdminUser, CredentialsOutcome } from '@/api/admin';
 import { FormAlert } from '@/components/form/FormAlert';
 import { IconInput } from '@/components/form/IconInput';
 import { SelectField } from '@/components/form/SelectField';
@@ -32,7 +32,7 @@ type UserFormDialogProps = {
     user: AdminUser | null | undefined;
     currentUserId: number;
     onClose: () => void;
-    onCreated: (user: AdminUser, temporaryPassword: string) => void;
+    onCreated: (user: AdminUser, outcome: CredentialsOutcome) => void;
     onUpdated: (user: AdminUser) => void;
     /** Étape A : le Super Administrateur choisit la compagnie d'un nouveau compte et ne gère pas les départements. */
     platform?: boolean;
@@ -97,7 +97,7 @@ export function UserFormDialog({ user, currentUserId, onClose, onCreated, onUpda
                 ...(platform && fields.role !== 'super_admin' ? { company_id: Number(companyId) } : {}),
             };
             createMutation.mutate(created, {
-                onSuccess: ({ user: created, temporaryPassword }) => onCreated(created, temporaryPassword),
+                onSuccess: ({ user: created, ...sent }) => onCreated(created, sent),
                 onError,
             });
         }
@@ -127,8 +127,8 @@ export function UserFormDialog({ user, currentUserId, onClose, onCreated, onUpda
                 {serverError && <FormAlert tone="error">{serverError}</FormAlert>}
                 {!editing && (
                     <FormAlert tone="info">
-                        Un mot de passe temporaire sera généré et affiché une seule fois. La personne devra le remplacer à sa
-                        première connexion.
+                        Un mot de passe temporaire sera généré et envoyé directement par e-mail à la personne, avec son adresse
+                        de connexion : il ne vous sera pas affiché. Elle devra le remplacer à sa première connexion.
                     </FormAlert>
                 )}
 

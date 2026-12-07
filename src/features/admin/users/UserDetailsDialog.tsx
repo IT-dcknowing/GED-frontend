@@ -68,7 +68,7 @@ export function UserDetailsDialog({ userId, onClose, onEdit, onResetPassword, on
                         {!protectedPrimary && (
                             <>
                                 <Button variant="secondary" onClick={() => onResetPassword(user)} icon={<KeyRound aria-hidden="true" className="size-4" />}>
-                                    Nouveau mot de passe temporaire
+                                    Renvoyer les identifiants
                                 </Button>
                                 <Button onClick={() => onEdit(user)} icon={<Pencil aria-hidden="true" className="size-4" />}>
                                     Modifier

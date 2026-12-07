@@ -131,7 +131,8 @@ describe('module Compagnies', () => {
                 created_at: null,
                 created_by: null,
             },
-            temporaryPassword: 'TempPass2026x',
+            credentialsSent: true,
+            message: 'Administrateur créé. Les identifiants de connexion ont été envoyés par e-mail à admin@nvc.test.',
         });
         renderApp(PATH);
 
@@ -152,8 +153,9 @@ describe('module Compagnies', () => {
         await userEvent.click(within(adminDialog).getByRole('button', { name: 'Créer l’administrateur' }));
 
         await waitFor(() => expect(createCompanyAdministrator).toHaveBeenCalledWith(2, { name: 'Admin NVC', email: 'admin@nvc.test', must_change_password: false }));
-        expect(await screen.findByText('TempPass2026x')).toBeInTheDocument();
-        expect(screen.getByText(/pourra le modifier à tout moment/)).toBeInTheDocument();
+        const messages = screen.getByLabelText('Messages de l’application');
+        expect(await within(messages).findByText('Administrateur créé')).toBeInTheDocument();
+        expect(within(messages).getByText(/envoyés par e-mail à admin@nvc.test/)).toBeInTheDocument();
     }, 20000);
 
     it('crée l’administrateur avec un mot de passe défini par le Super Administrateur', async () => {
@@ -163,7 +165,8 @@ describe('module Compagnies', () => {
                 department: null, company: { id: 1, code: 'DCK', name: 'DC-KNOWING' }, is_active: true, must_change_password: true,
                 locked_until: null, last_login_at: null, password_changed_at: null, created_at: null, created_by: null,
             },
-            temporaryPassword: null,
+            credentialsSent: true,
+            message: 'Administrateur créé. Les identifiants de connexion ont été envoyés par e-mail à admin@dck.test.',
         });
         renderApp(PATH);
 

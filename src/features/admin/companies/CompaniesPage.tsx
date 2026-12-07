@@ -14,9 +14,7 @@ import { CompaniesTable } from '@/features/admin/companies/CompaniesTable';
 import { CompanyAdministratorDialog } from '@/features/admin/companies/CompanyAdministratorDialog';
 import { CompanyFormDialog } from '@/features/admin/companies/CompanyFormDialog';
 import { useCompanies, useSetCompanyActive } from '@/features/admin/companies/useCompaniesModule';
-import { TemporaryPasswordDialog } from '@/features/admin/users/TemporaryPasswordDialog';
 
-type TemporaryPassword = { name: string; email: string; password: string; context: 'created' | 'reset'; mustChange?: boolean };
 
 /** Module « Compagnies » du Super Administrateur (étape A, décision M1). */
 export function CompaniesPage() {
@@ -30,7 +28,6 @@ export function CompaniesPage() {
     const [formCompany, setFormCompany] = useState<Company | null | undefined>(undefined);
     const [adminFor, setAdminFor] = useState<Company | null>(null);
     const [toToggle, setToToggle] = useState<Company | null>(null);
-    const [temporary, setTemporary] = useState<TemporaryPassword | null>(null);
 
     useEffect(() => {
         const timer = setTimeout(
@@ -170,13 +167,12 @@ export function CompaniesPage() {
             <CompanyAdministratorDialog
                 company={adminFor}
                 onClose={() => setAdminFor(null)}
-                onCreated={(user, password, mustChange) => {
+                onCreated={(_user, sent) => {
                     setAdminFor(null);
-                    if (password) {
-                        setTemporary({ name: user.name, email: user.email, password, context: 'created', mustChange });
-                    } else {
-                        toast({ tone: 'success', title: 'Administrateur créé', message: `${user.name} se connecte avec le mot de passe défini.` });
-                    }
+                    // Identifiants envoyés par e-mail ; en cas d'échec de la messagerie, avertissement.
+                    toast(sent.credentialsSent
+                        ? { tone: 'success', title: 'Administrateur créé', message: sent.message }
+                        : { tone: 'warning', title: 'Identifiants non envoyés', message: sent.message });
                 }}
             />
 
@@ -195,7 +191,6 @@ export function CompaniesPage() {
                     : 'Les comptes actifs de cette compagnie pourront de nouveau se connecter.'}
             </ConfirmDialog>
 
-            <TemporaryPasswordDialog data={temporary} onClose={() => setTemporary(null)} />
         </div>
     );
 }

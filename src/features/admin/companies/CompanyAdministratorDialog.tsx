@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import type { AdminUser } from '@/api/admin';
+import type { AdminUser, CredentialsOutcome } from '@/api/admin';
 import type { Company } from '@/api/companies';
 import { FormAlert } from '@/components/form/FormAlert';
 import { IconInput } from '@/components/form/IconInput';
@@ -46,8 +46,8 @@ type CompanyAdministratorDialogProps = {
     /** null : fenêtre fermée. */
     company: Company | null;
     onClose: () => void;
-    /** Mot de passe généré à afficher une seule fois ; null s'il a été défini par le Super Administrateur. */
-    onCreated: (user: AdminUser, temporaryPassword: string | null, mustChange: boolean) => void;
+    /** Résultat de l'envoi des identifiants par e-mail (le mot de passe n'est jamais renvoyé). */
+    onCreated: (user: AdminUser, outcome: CredentialsOutcome) => void;
 };
 
 /**
@@ -90,7 +90,7 @@ export function CompanyAdministratorDialog({ company, onClose, onCreated }: Comp
                 },
             },
             {
-                onSuccess: ({ user, temporaryPassword }) => onCreated(user, temporaryPassword, values.must_change_password),
+                onSuccess: ({ user, ...sent }) => onCreated(user, sent),
                 onError: (error) => setServerError(applyServerErrors(error, setError, FIELDS)),
             },
         );
@@ -132,8 +132,8 @@ export function CompanyAdministratorDialog({ company, onClose, onCreated }: Comp
                     <div className="grid gap-2.5 sm:grid-cols-2">
                         {(
                             [
-                                ['generate', 'Générer un mot de passe', 'Affiché une seule fois après la création, à transmettre par un moyen sûr.'],
-                                ['define', 'Définir le mot de passe', 'Vous le saisissez ici ; il n’est ni affiché ni enregistré en clair.'],
+                                ['generate', 'Générer un mot de passe', 'Envoyé directement par e-mail à l’administrateur : il ne vous est pas affiché.'],
+                                ['define', 'Définir le mot de passe', 'Vous le saisissez ici ; il est aussi envoyé par e-mail à l’administrateur.'],
                             ] as const
                         ).map(([value, label, description]) => (
                             <label

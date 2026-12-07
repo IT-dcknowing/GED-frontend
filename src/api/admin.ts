@@ -82,11 +82,20 @@ export async function getUser(id: number): Promise<AdminUser> {
     return data.data;
 }
 
-/** Le mot de passe temporaire n'est renvoyé qu'une seule fois, ici. */
-export async function createUser(payload: UserPayload): Promise<{ user: AdminUser; temporaryPassword: string }> {
-    const { data } = await api.post<{ data: AdminUser; temporary_password: string }>('/admin/users', payload);
+/**
+ * Identifiants (08/12/2026) : le mot de passe n'est jamais renvoyé à l'administrateur. Il est envoyé
+ * par e-mail au titulaire du compte, avec son adresse de connexion ; seul le résultat de l'envoi revient.
+ */
+export type CredentialsOutcome = { credentialsSent: boolean; message: string };
 
-    return { user: data.data, temporaryPassword: data.temporary_password };
+type CredentialsBody = { credentials_sent: boolean; message: string };
+
+const outcome = (body: CredentialsBody): CredentialsOutcome => ({ credentialsSent: body.credentials_sent, message: body.message });
+
+export async function createUser(payload: UserPayload): Promise<{ user: AdminUser } & CredentialsOutcome> {
+    const { data } = await api.post<{ data: AdminUser } & CredentialsBody>('/admin/users', payload);
+
+    return { user: data.data, ...outcome(data) };
 }
 
 export async function updateUser(id: number, payload: Partial<UserPayload>): Promise<AdminUser> {
@@ -101,10 +110,11 @@ export async function setUserActive(id: number, active: boolean): Promise<AdminU
     return data.data;
 }
 
-export async function resetUserPassword(id: number): Promise<string> {
-    const { data } = await api.post<{ temporary_password: string }>(`/admin/users/${id}/reset-password`);
+/** Nouveau mot de passe généré et envoyé par e-mail au titulaire (« Renvoyer les identifiants »). */
+export async function resetUserPassword(id: number): Promise<CredentialsOutcome> {
+    const { data } = await api.post<CredentialsBody>(`/admin/users/${id}/reset-password`);
 
-    return data.temporary_password;
+    return outcome(data);
 }
 
 export async function unlockUser(id: number): Promise<string> {

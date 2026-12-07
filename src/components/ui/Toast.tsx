@@ -155,7 +155,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             {children}
             <div
                 aria-live="polite"
-                aria-label="Notifications"
+                aria-label="Messages de l’application"
                 className="pointer-events-none fixed top-[70px] right-4 z-[200] flex w-[360px] max-w-[calc(100vw-2rem)] flex-col gap-2.5"
             >
                 {items.map((item) => (

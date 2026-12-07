@@ -1,5 +1,5 @@
 import { api } from '@/api/client';
-import type { AdminUser } from '@/api/admin';
+import type { AdminUser, CredentialsOutcome } from '@/api/admin';
 import type { CurrentUser, OrganizationType } from '@/api/auth';
 import type { ClientMeta } from '@/api/clients';
 
@@ -182,14 +182,14 @@ export type CompanyAdministratorPayload = {
     must_change_password?: boolean;
 };
 
-/** Le mot de passe généré n'est renvoyé qu'une seule fois, ici ; null s'il a été défini. */
+/** Identifiants envoyés par e-mail à l'administrateur créé (08/12/2026) : le mot de passe n'est jamais renvoyé. */
 export async function createCompanyAdministrator(
     companyId: number,
     payload: CompanyAdministratorPayload,
-): Promise<{ user: AdminUser; temporaryPassword: string | null }> {
-    const { data } = await api.post<{ data: AdminUser; temporary_password: string | null }>(`/companies/${companyId}/administrators`, payload);
+): Promise<{ user: AdminUser } & CredentialsOutcome> {
+    const { data } = await api.post<{ data: AdminUser; credentials_sent: boolean; message: string }>(`/companies/${companyId}/administrators`, payload);
 
-    return { user: data.data, temporaryPassword: data.temporary_password };
+    return { user: data.data, credentialsSent: data.credentials_sent, message: data.message };
 }
 
 /* Logo (étape C) : PNG, JPG ou WebP, 2 Mo au plus. */
