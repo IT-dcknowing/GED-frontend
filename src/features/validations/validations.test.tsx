@@ -192,4 +192,20 @@ describe('Validations', () => {
         await user.click(within(dialog).getByRole('button', { name: 'Corriger et soumettre' }));
         expect(await screen.findByRole('dialog', { name: 'Nouvelle version v2' })).toBeInTheDocument();
     }, 30000);
+
+    it("signale à l'administrateur les documents que personne ne peut valider", async () => {
+        const blocked = list([], 'validator', { attente: 0, verification: 0, valide: 0, rejete: 0, brouillon: 0 });
+        blocked.meta.blocked = {
+            count: 2,
+            documents: [{ id: 49, label: 'gestion_eglise', name: 'gestion_eglise.pdf', depositor: 'Constant Keyman', submitted_at: '2026-12-07T09:00:00+00:00' }],
+        };
+        vi.mocked(listValidations).mockResolvedValue(blocked);
+        renderApp('/validations');
+
+        const notice = await screen.findByRole('region', { name: 'Documents sans valideur' }, LAZY);
+        expect(notice).toHaveTextContent('2 documents en attente que personne ne peut valider.');
+        expect(notice).toHaveTextContent('gestion_eglise · déposé par Constant Keyman le 07/12/2026');
+        expect(notice).toHaveTextContent('Et 1 autre dans un espace qui ne vous est pas ouvert.');
+        expect(within(notice).getByRole('link', { name: 'Gérer les utilisateurs' })).toHaveAttribute('href', '/administration/utilisateurs');
+    }, 30000);
 });

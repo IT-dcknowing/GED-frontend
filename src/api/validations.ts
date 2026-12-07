@@ -21,7 +21,15 @@ export type ValidationList = {
         mode: 'validator' | 'depositor';
         tab: ValidationTab;
         counts: Partial<Record<ValidationTab, number>>;
+        /** Documents en attente que personne ne peut valider (administrateurs seulement, null sinon). */
+        blocked?: BlockedDocuments | null;
     };
+};
+
+export type BlockedDocuments = {
+    count: number;
+    /** Documents que l'administrateur peut consulter (10 au plus) ; les autres sont seulement comptés. */
+    documents: { id: number; label: string; name: string; depositor: string | null; submitted_at: string | null }[];
 };
 
 export type Decision = {

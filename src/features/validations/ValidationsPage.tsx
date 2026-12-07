@@ -1,9 +1,10 @@
-import { Eye, Inbox, Info, Stamp } from 'lucide-react';
+import { CircleAlert, Eye, Inbox, Info, Stamp } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 
 import { apiErrorMessage } from '@/api/client';
 import type { ExplorerDocument } from '@/api/explorer';
-import type { ValidationTab } from '@/api/validations';
+import type { BlockedDocuments, ValidationTab } from '@/api/validations';
 import { FormAlert } from '@/components/form/FormAlert';
 import { Button } from '@/components/ui/Button';
 import { Pagination } from '@/components/ui/Pagination';
@@ -70,6 +71,8 @@ export function ValidationsPage() {
                     </span>
                 </div>
             )}
+
+            {meta?.blocked && meta.blocked.count > 0 && <BlockedNotice blocked={meta.blocked} />}
 
             {meta && (
                 <div role="tablist" aria-label="États des documents" className="mb-3.5 flex flex-wrap border-b border-line">
@@ -195,6 +198,44 @@ export function ValidationsPage() {
 
             <ReviewDialog document={reviewing} onClose={() => setReviewing(null)} />
         </div>
+    );
+}
+
+/**
+ * Documents en attente que personne ne peut valider (déposant exclu) : signalés à l'administrateur,
+ * qui doit désigner un valideur. Seuls les documents qu'il peut consulter sont nommés.
+ */
+function BlockedNotice({ blocked }: { blocked: BlockedDocuments }) {
+    const hidden = blocked.count - blocked.documents.length;
+
+    return (
+        <section aria-label="Documents sans valideur" className="mb-3.5 flex gap-2 rounded-xl border border-danger/35 bg-danger-bg px-3.5 py-3 text-[12.5px] text-ink-2">
+            <CircleAlert aria-hidden="true" className="mt-px size-4 shrink-0 text-danger" />
+            <div className="min-w-0">
+                <p>
+                    <strong className="font-semibold text-danger">
+                        {blocked.count} document{blocked.count > 1 ? 's' : ''} en attente que personne ne peut valider.
+                    </strong>{' '}
+                    Personne ne valide son propre dépôt, et aucun autre compte n'a le droit de valider ces documents. Créez un compte Directeur ou Responsable de département,
+                    ou donnez le droit de valider à un rôle dans les habilitations.
+                </p>
+                {blocked.documents.length > 0 && (
+                    <ul className="mt-1.5 list-disc space-y-0.5 pl-5">
+                        {blocked.documents.map((doc) => (
+                            <li key={doc.id}>
+                                <b className="font-semibold text-ink">{doc.label}</b>
+                                {doc.depositor ? ` · déposé par ${doc.depositor}` : ''}
+                                {doc.submitted_at ? ` le ${formatDateTime(doc.submitted_at)}` : ''}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                {hidden > 0 && <p className="mt-1">Et {hidden} autre{hidden > 1 ? 's' : ''} dans un espace qui ne vous est pas ouvert.</p>}
+                <Link to="/administration/utilisateurs" className="mt-1.5 inline-block font-semibold text-or-brun underline underline-offset-2 hover:text-ebene">
+                    Gérer les utilisateurs
+                </Link>
+            </div>
+        </section>
     );
 }
 
