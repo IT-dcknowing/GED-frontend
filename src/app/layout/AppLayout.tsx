@@ -25,6 +25,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import type { CurrentUser } from '@/api/auth';
 import { canViewDepartments } from '@/api/departments';
 import { BrandMark, brandInitials } from '@/components/ui/BrandMark';
+import { IdleSession } from '@/features/auth/IdleSession';
 import { useLogoutConfirm } from '@/features/auth/LogoutConfirm';
 import { hasOrganizationModule, hasPermission, isEnterprise, useCurrentUser } from '@/features/auth/useAuth';
 import { useArchivesSummary } from '@/features/archives/useArchives';
@@ -179,6 +180,7 @@ export function AppLayout() {
                     <Outlet />
                 </main>
             </div>
+            <IdleSession />
         </div>
     );
 }

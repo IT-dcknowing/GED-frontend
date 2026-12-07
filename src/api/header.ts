@@ -1,4 +1,5 @@
 import { api } from '@/api/client';
+import { BACKGROUND } from '@/lib/idle';
 
 /*
 | En-tête (maquette : renderHeader) : recherche globale et notifications internes.
@@ -40,7 +41,7 @@ export async function searchGlobal(q: string): Promise<SearchResults> {
 }
 
 export async function listNotifications(): Promise<{ data: AppNotification[]; unread: number }> {
-    const { data } = await api.get<{ data: AppNotification[]; unread: number }>('/notifications');
+    const { data } = await api.get<{ data: AppNotification[]; unread: number }>('/notifications', BACKGROUND);
 
     return data;
 }

@@ -1,6 +1,7 @@
-import axios, { isAxiosError, type InternalAxiosRequestConfig } from 'axios';
+import axios, { CanceledError, isAxiosError, type InternalAxiosRequestConfig } from 'axios';
 
 import { emitAuthEvent } from '@/app/authEvents';
+import { BACKGROUND_HEADER, isIdleExpired, noteServerTouch, stopIdleTracking } from '@/lib/idle';
 
 /**
  * Client HTTP unique vers l'API Laravel.
@@ -33,6 +34,32 @@ type RetriableConfig = InternalAxiosRequestConfig & { _csrfRetried?: boolean };
 /** Routes dont la réponse 401 est attendue et traitée sur place (pas de redirection globale). */
 const SELF_HANDLED_401 = ['/auth/me', '/auth/login', '/auth/logout'];
 
+/*
+| Inactivité (règle E1) : délai dépassé, aucune requête ne part (elle serait refusée en 401) ;
+| l'interface ferme la session et revient à la connexion. Une requête lancée par l'utilisateur
+| (sans l'en-tête X-GED-Background) relance le délai côté serveur.
+*/
+api.interceptors.request.use((config) => {
+    const url = config.url ?? '';
+
+    if (isIdleExpired() && !SELF_HANDLED_401.some((path) => url.startsWith(path))) {
+        // Une seule fermeture : la session est close côté serveur, puis retour à la connexion.
+        stopIdleTracking();
+        void api
+            .post('/auth/logout')
+            .catch(() => undefined)
+            .finally(() => emitAuthEvent('session-expired'));
+
+        throw new CanceledError("Session expirée après une période d'inactivité.");
+    }
+
+    if (!config.headers?.has?.(BACKGROUND_HEADER)) {
+        noteServerTouch();
+    }
+
+    return config;
+});
+
 api.interceptors.response.use(undefined, async (error: unknown) => {
     if (!isAxiosError<LaravelErrorBody>(error) || !error.response || !error.config) {
         throw error;
@@ -52,6 +79,9 @@ api.interceptors.response.use(undefined, async (error: unknown) => {
 
     if (status === 401 && data?.code === 'ACCOUNT_DISABLED') {
         emitAuthEvent('account-disabled');
+    } else if (status === 401 && data?.code === 'SESSION_EXPIRED') {
+        // Fermée par le serveur après inactivité, quelle que soit la requête (y compris /auth/me).
+        emitAuthEvent('session-expired');
     } else if (status === 401 && !SELF_HANDLED_401.some((path) => url.startsWith(path))) {
         emitAuthEvent('session-expired');
     } else if (status === 403 && data?.code === 'PASSWORD_CHANGE_REQUIRED') {

@@ -11,6 +11,8 @@ export type CurrentUser = {
     role: { key: string; label: string; scope?: 'cabinet' | 'departement' | 'nominatif' } | null;
     permissions: string[];
     department: { id: number; code: string; name: string } | null;
+    /** Déconnexion après inactivité (règle E1), en minutes. */
+    session_idle_minutes?: number;
     /** Compagnie du compte (étape A) ; null pour un compte de la plateforme (Super Administrateur). */
     company?: {
         id: number;

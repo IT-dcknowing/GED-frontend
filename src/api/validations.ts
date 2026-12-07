@@ -1,5 +1,6 @@
 import { api } from '@/api/client';
 import type { ExplorerDocument } from '@/api/explorer';
+import { BACKGROUND } from '@/lib/idle';
 
 /*
 | Validations (maquette : vValidations) : brouillon, en attente, en cours de vérification,
@@ -45,7 +46,7 @@ export async function listValidations(tab: ValidationTab | null, page: number): 
 }
 
 export async function validationSummary(): Promise<{ count: number; mode: 'validator' | 'depositor' | null }> {
-    const { data } = await api.get<{ count: number; mode: 'validator' | 'depositor' | null }>('/validations/summary');
+    const { data } = await api.get<{ count: number; mode: 'validator' | 'depositor' | null }>('/validations/summary', BACKGROUND);
 
     return data;
 }

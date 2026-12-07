@@ -1,4 +1,5 @@
 import { api } from '@/api/client';
+import { BACKGROUND } from '@/lib/idle';
 
 /*
 | Archives (maquette : vArchives) : exercices clôturés candidats, dossiers archivés.
@@ -36,7 +37,7 @@ export async function fetchArchives(): Promise<ArchivesOverview> {
 }
 
 export async function archivesSummary(): Promise<{ count: number }> {
-    const { data } = await api.get<{ count: number }>('/archives/summary');
+    const { data } = await api.get<{ count: number }>('/archives/summary', BACKGROUND);
 
     return data;
 }
