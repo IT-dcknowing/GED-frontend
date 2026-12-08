@@ -4,12 +4,13 @@ import { useEffect, useMemo, useState, type DragEvent } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { apiErrorMessage } from '@/api/client';
-import { folderLabel, type BulkResult, type ExplorerDocument, type ExplorerFolder, type Space } from '@/api/explorer';
+import { folderLabel, type BulkResult, type ExplorerDocument, type ExplorerFolder, type PasteMode, type PastePayload, type Space } from '@/api/explorer';
 import { FormAlert } from '@/components/form/FormAlert';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/Toast';
 import { BulkBar, BulkResultDialog, BulkTrashDialog, ZipDialog } from '@/features/explorer/BulkDialogs';
+import { ClipboardBar, elements, MOD, PasteReasonDialog, useClipboardShortcuts, type ClipboardState } from '@/features/explorer/Clipboard';
 import { isEnterprise, useCurrentUser } from '@/features/auth/useAuth';
 import { DepositDialog, type DepositPreset } from '@/features/explorer/DepositDialog';
 import { DocumentDetail } from '@/features/explorer/DocumentDetail';
@@ -20,7 +21,7 @@ import { FolderNameDialog, PickFolderDialog, type NameRequest, type PickRequest 
 import { FolderMenu, type FolderAction } from '@/features/explorer/FolderMenu';
 import { DeleteDocumentDialog, TrashDialog } from '@/features/explorer/TrashDialogs';
 import { ancestors, buildIndex, height } from '@/features/explorer/tree';
-import { useAddVersion, useBulkAction, useUpdateMetadata, useExplorerClients, useFolderDocuments, useFolderMutations, useMoveDocument, useSearchDocuments, useTrashMutations, useTree } from '@/features/explorer/useExplorer';
+import { useAddVersion, useBulkAction, useUpdateMetadata, useExplorerClients, useFolderDocuments, useFolderMutations, useMoveDocument, usePaste, usePrefetchFolder, useSearchDocuments, useTrashMutations, useTree } from '@/features/explorer/useExplorer';
 import { MetadataDialog } from '@/features/explorer/MetadataDialog';
 import { ShareDialog } from '@/features/explorer/ShareDialog';
 import { NewVersionDialog } from '@/features/explorer/VersionDialogs';
@@ -114,6 +115,13 @@ export function ExplorerPage() {
     const [bulkError, setBulkError] = useState<string | null>(null);
     const [bulkResult, setBulkResult] = useState<BulkResult | null>(null);
     const bulk = useBulkAction();
+    // Copier, couper, coller (08/12/2026) : dossiers cochés, presse-papiers et motif demandé au collage.
+    const [checkedFolders, setCheckedFolders] = useState<Set<number>>(new Set());
+    const [clip, setClip] = useState<ClipboardState | null>(null);
+    const [pasteReason, setPasteReason] = useState<PastePayload | null>(null);
+    const [pasteError, setPasteError] = useState<string | null>(null);
+    const paste = usePaste();
+    const prefetchFolder = usePrefetchFolder();
 
     const tree = useTree(space, space === 'client' ? clientId : null);
     const index = useMemo(() => buildIndex(tree.data?.folders ?? []), [tree.data]);
@@ -146,6 +154,7 @@ export function ExplorerPage() {
     const reset = () => {
         setSelected(null);
         setChecked(new Set());
+        setCheckedFolders(new Set());
         setQuery('');
     };
 
@@ -306,9 +315,116 @@ export function ExplorerPage() {
             return next;
         });
 
+    const checkedFolderList = [...checkedFolders].map((id) => index.byId.get(id)).filter((f): f is ExplorerFolder => f !== undefined);
+    const selectionCount = checkedDocs.length + checkedFolderList.length;
+    const onCheckFolder = (id: number, on: boolean) =>
+        setCheckedFolders((prev) => {
+            const next = new Set(prev);
+            if (on) next.add(id);
+            else next.delete(id);
+
+            return next;
+        });
+    const clearSelection = () => {
+        setChecked(new Set());
+        setCheckedFolders(new Set());
+    };
+    const cutDocuments = new Set(clip?.mode === 'cut' ? clip.documents.map((d) => d.id) : []);
+    const cutFolders = new Set(clip?.mode === 'cut' ? clip.folders.map((f) => f.id) : []);
+    // On colle dans le dossier ouvert, du même espace (et du même client) que les éléments copiés.
+    const pasteTarget = !searching && current && current.kind !== 'client' ? current : undefined;
+    const sameSpace = clip !== null && clip.space === space && (space === 'cabinet' || clip.clientId === clientId);
+    const canPasteHere = Boolean(clip && pasteTarget && sameSpace);
+
+    /** Ctrl+C ou Ctrl+X : éléments cochés, sinon le document dont la fiche est ouverte. */
+    const take = (mode: PasteMode) => {
+        const docs = selectionCount > 0 ? checkedDocs : selected ? [selected] : [];
+        const folders = selectionCount > 0 ? checkedFolderList : [];
+        if (docs.length + folders.length === 0) {
+            toast({ tone: 'info', title: 'Aucun élément sélectionné', message: `Cochez des documents ou des dossiers ajoutés, puis ${MOD}+${mode === 'cut' ? 'X' : 'C'}.` });
+
+            return;
+        }
+
+        const allowed = (can: { copy?: boolean; move: boolean }) => (mode === 'copy' ? Boolean(can.copy) : can.move);
+        const okDocs = docs.filter((d) => allowed(d.can));
+        const okFolders = folders.filter((f) => allowed(f.can));
+        const refused = docs.length + folders.length - okDocs.length - okFolders.length;
+        if (okDocs.length + okFolders.length === 0) {
+            toast({ tone: 'error', title: mode === 'cut' ? 'Impossible de couper' : 'Impossible de copier', message: `Vous n'avez pas le droit de ${mode === 'cut' ? 'déplacer' : 'copier'} ${docs.length + folders.length > 1 ? 'ces éléments' : 'cet élément'}.` });
+
+            return;
+        }
+
+        // Recherche dans tous les clients : un seul client à la fois.
+        const owners = new Set(okDocs.map((d) => d.client?.id ?? clientId));
+        if (space === 'client' && owners.size > 1) {
+            toast({ tone: 'error', title: 'Plusieurs clients sélectionnés', message: "Copiez ou coupez les documents d'un seul client à la fois." });
+
+            return;
+        }
+
+        const n = okDocs.length + okFolders.length;
+        setClip({
+            mode,
+            space,
+            clientId: space === 'client' ? ([...owners][0] ?? clientId) : null,
+            documents: okDocs.map((d) => ({ id: d.id, name: d.name })),
+            folders: okFolders.map((f) => ({ id: f.id, name: folderLabel(f) })),
+        });
+        toast({
+            tone: 'success',
+            title: `${elements(n)} ${mode === 'cut' ? (n > 1 ? 'coupés' : 'coupé') : n > 1 ? 'copiés' : 'copié'}`,
+            message: refused > 0 ? `${elements(refused)} ignoré${refused > 1 ? 's' : ''} : droit insuffisant.` : `Ouvrez le dossier de destination, puis ${MOD}+V.`,
+        });
+    };
+
+    const runPaste = (payload: PastePayload, destination: ExplorerFolder) => {
+        setPasteError(null);
+        paste.mutate(payload, {
+            onSuccess: (result) => {
+                setPasteReason(null);
+                if (payload.mode === 'cut') setClip(null);
+                clearSelection();
+                if (selected && payload.mode === 'cut' && result.done.some((d) => d.type === 'document' && d.id === selected.id)) setSelected(null);
+                if (result.skipped.length > 0) setBulkResult(result);
+                else toast({ tone: 'success', title: result.message, message: `Dans « ${folderLabel(destination)} »` });
+            },
+            onError: (error) => {
+                // Documents validés coupés : le motif est demandé, puis le collage relancé.
+                if (serverFieldErrors(error)?.reason && payload.reason === undefined) return setPasteReason(payload);
+                if (payload.reason !== undefined) return setPasteError(errorText(error));
+                toast({ tone: 'error', title: 'Collage impossible', message: errorText(error) });
+            },
+        });
+    };
+
+    /** Ctrl+V : colle dans le dossier ouvert. */
+    const doPaste = () => {
+        if (!clip || paste.isPending) return;
+        if (!pasteTarget) {
+            toast({ tone: 'info', title: 'Collage impossible ici', message: 'Ouvrez le dossier dans lequel coller.' });
+
+            return;
+        }
+        if (!sameSpace) {
+            toast({
+                tone: 'error',
+                title: 'Collage impossible ici',
+                message: enterprise ? `Les éléments se collent dans l'${internalLabel}.` : `On colle dans le même dossier client, ou dans l'${internalLabel}, que les éléments ${clip.mode === 'cut' ? 'coupés' : 'copiés'}.`,
+            });
+
+            return;
+        }
+
+        runPaste({ mode: clip.mode, destinationId: pasteTarget.id, documents: clip.documents.map((d) => d.id), folders: clip.folders.map((f) => f.id) }, pasteTarget);
+    };
+
+    useClipboardShortcuts({ copy: () => take('copy'), cut: () => take('cut'), paste: doPaste, clear: () => setClip(null) });
+
     /** Bilan d'une action groupée : message si tout est passé, détail des documents ignorés sinon. */
     function bulkDone(result: BulkResult) {
-        setChecked(new Set());
+        clearSelection();
         if (selected && result.done.some((d) => d.id === selected.id)) setSelected(null);
         if (result.skipped.length > 0) setBulkResult(result);
         else toast({ tone: 'success', title: result.message, message: '' });
@@ -385,6 +501,10 @@ export function ExplorerPage() {
                 documents={count}
                 path={path}
                 onOpen={() => open(child.id)}
+                onPrefetch={() => prefetchFolder(child.id)}
+                checked={checkedFolders.has(child.id)}
+                onCheck={child.custom && (child.can.copy || child.can.move) ? (on) => onCheckFolder(child.id, on) : undefined}
+                dimmed={cutFolders.has(child.id)}
                 menu={<FolderMenu folder={child} canUpload={canUpload} empty={count === 0 && kids === 0} onAction={(action) => onFolderAction(child, action)} />}
             />
         );
@@ -400,6 +520,7 @@ export function ExplorerPage() {
                 paths={withPaths ? (doc) => folderPath(doc.folder_id, doc) : undefined}
                 onSelect={selectDocument}
                 onView={setViewing}
+                cut={cutDocuments}
             />
         ) : (
             <DocumentsTable
@@ -411,6 +532,7 @@ export function ExplorerPage() {
                 folderLabels={withPaths ? new Map(list.map((d) => [d.folder_id, folderPath(d.folder_id, d)])) : undefined}
                 onSelect={selectDocument}
                 onView={setViewing}
+                cut={cutDocuments}
             />
         );
 
@@ -533,15 +655,17 @@ export function ExplorerPage() {
                         </div>
 
                         <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-8">
-                            {checkedDocs.length > 0 && (
+                            {clip && <ClipboardBar clip={clip} canPasteHere={canPasteHere} onClear={() => setClip(null)} />}
+                            {selectionCount > 0 && (
                                 <BulkBar
-                                    count={checkedDocs.length}
+                                    count={selectionCount}
                                     can={bulkCan}
+                                    hint={`${MOD}+C copier · ${MOD}+X couper`}
                                     onZip={() => setZipIds(checkedDocs.map((d) => d.id))}
                                     onMove={moveChecked}
                                     onSubmit={() => { setBulkError(null); setBulkSubmit(true); }}
                                     onTrash={() => { setBulkError(null); setBulkTrash(true); }}
-                                    onClear={() => setChecked(new Set())}
+                                    onClear={clearSelection}
                                 />
                             )}
 
@@ -893,6 +1017,14 @@ export function ExplorerPage() {
             </ConfirmDialog>
 
             <BulkResultDialog result={bulkResult} onClose={() => setBulkResult(null)} />
+
+            <PasteReasonDialog
+                open={pasteReason !== null}
+                loading={paste.isPending}
+                error={pasteError}
+                onClose={() => setPasteReason(null)}
+                onConfirm={(reason) => pasteReason && pasteTarget && runPaste({ ...pasteReason, reason }, pasteTarget)}
+            />
 
             <FolderNameDialog
                 request={nameRequest}

@@ -26,6 +26,10 @@ export function FolderCard({
     path,
     menu,
     onOpen,
+    checked,
+    onCheck,
+    dimmed = false,
+    onPrefetch,
 }: {
     folder: ExplorerFolder;
     subfolders: number;
@@ -35,6 +39,13 @@ export function FolderCard({
     /** Menu des actions permises (FolderMenu). */
     menu?: ReactNode;
     onOpen: () => void;
+    /** Sélection pour copier ou couper (08/12/2026) : dossiers ajoutés seulement. */
+    checked?: boolean;
+    onCheck?: (on: boolean) => void;
+    /** Dossier coupé, en attente d'être collé. */
+    dimmed?: boolean;
+    /** Survol ou focus (08/12/2026) : le contenu se charge avant le clic, l'ouverture est immédiate. */
+    onPrefetch?: () => void;
 }) {
     const descId = useId();
     const restricted = folder.restricted || folder.access_level === 'restreint';
@@ -43,8 +54,19 @@ export function FolderCard({
     const label = folderLabel(folder);
 
     return (
-        <li className={`group relative rounded-xl border bg-[#fffdf6] ${lift} ${folder.custom ? 'border-dashed border-contour' : 'border-line'}`}>
-            <button type="button" aria-label={label} aria-describedby={descId} onClick={onOpen} className="flex w-full items-start gap-3 rounded-xl p-3.5 text-left">
+        <li
+            aria-selected={onCheck ? Boolean(checked) : undefined}
+            className={`group relative rounded-xl border bg-[#fffdf6] ${lift} ${checked ? 'border-or bg-sable/60' : folder.custom ? 'border-dashed border-contour' : 'border-line'} ${dimmed ? 'opacity-50' : ''}`}
+        >
+            <button
+                type="button"
+                aria-label={label}
+                aria-describedby={descId}
+                onClick={onOpen}
+                onPointerEnter={onPrefetch}
+                onFocus={onPrefetch}
+                className="flex w-full items-start gap-3 rounded-xl p-3.5 text-left"
+            >
                 <span aria-hidden="true" className={`flex size-11 shrink-0 items-center justify-center rounded-[11px] ${tone}`}>
                     <Icon className="size-[22px]" strokeWidth={1.8} />
                 </span>
@@ -69,6 +91,15 @@ export function FolderCard({
                 </span>
             </button>
             {menu && <span className="absolute top-2.5 right-2 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">{menu}</span>}
+            {onCheck && (
+                <input
+                    type="checkbox"
+                    aria-label={`Sélectionner le dossier ${label}`}
+                    checked={Boolean(checked)}
+                    onChange={(event) => onCheck(event.target.checked)}
+                    className={`absolute right-3 bottom-3 size-[15px] cursor-pointer accent-or ${checked ? '' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 focus:opacity-100'}`}
+                />
+            )}
         </li>
     );
 }
@@ -119,6 +150,7 @@ export function DocumentCard({
     path,
     onSelect,
     onView,
+    dimmed = false,
 }: {
     document: ExplorerDocument;
     selected: boolean;
@@ -127,6 +159,8 @@ export function DocumentCard({
     path?: string;
     onSelect: () => void;
     onView: () => void;
+    /** Document coupé, en attente d'être collé. */
+    dimmed?: boolean;
 }) {
     const extension = document.file?.extension ?? 'pdf';
 
@@ -134,7 +168,7 @@ export function DocumentCard({
         <li
             aria-selected={selected}
             onDoubleClick={onView}
-            className={`group relative flex flex-col rounded-xl border bg-white p-3 ${lift} ${selected || checked ? 'border-or bg-sable/40' : 'border-line-soft'}`}
+            className={`group relative flex flex-col rounded-xl border bg-white p-3 ${lift} ${selected || checked ? 'border-or bg-sable/40' : 'border-line-soft'} ${dimmed ? 'opacity-50' : ''}`}
         >
             {onCheck && (
                 <input
@@ -190,6 +224,7 @@ export function DocumentsGrid({
     paths,
     onSelect,
     onView,
+    cut,
 }: {
     documents: ExplorerDocument[];
     selectedId: number | null;
@@ -198,6 +233,8 @@ export function DocumentsGrid({
     paths?: (doc: ExplorerDocument) => string;
     onSelect: (doc: ExplorerDocument) => void;
     onView: (doc: ExplorerDocument) => void;
+    /** Documents coupés (Ctrl+X), affichés en grisé. */
+    cut?: Set<number>;
 }) {
     const all = documents.length > 0 && documents.every((d) => checked.has(d.id));
     const some = documents.some((d) => checked.has(d.id));
@@ -228,6 +265,7 @@ export function DocumentsGrid({
                         path={paths?.(doc)}
                         onSelect={() => onSelect(doc)}
                         onView={() => onView(doc)}
+                        dimmed={cut?.has(doc.id)}
                     />
                 ))}
             </ul>

@@ -258,6 +258,7 @@ export function DepositDialog({
         >
             <div className="grid gap-3.5">
                 {error && <FormAlert tone="error">{error}</FormAlert>}
+                {deposit.progress !== null && <DepositProgress percent={deposit.progress} count={files.length} />}
 
                 <div>
                     <span className="mb-[5px] block text-xs font-semibold text-ink-2">
@@ -551,5 +552,30 @@ export function DepositDialog({
                 />
             )}
         </Modal>
+    );
+}
+
+
+/** Progression du dépôt (08/12/2026) : envoi des fichiers, puis enregistrement par le serveur. */
+function DepositProgress({ percent, count }: { percent: number; count: number }) {
+    const saving = percent >= 100;
+
+    return (
+        <div className="rounded-[10px] border border-contour/60 bg-sable px-3 py-2.5">
+            <div className="mb-1.5 flex items-center justify-between text-[12.5px] font-semibold text-ink">
+                <span>{saving ? `Enregistrement ${count > 1 ? 'des documents' : 'du document'}…` : `Envoi ${count > 1 ? `de ${count} fichiers` : 'du fichier'}…`}</span>
+                <span className="text-or-brun tabular-nums">{saving ? '' : `${percent} %`}</span>
+            </div>
+            <div
+                role="progressbar"
+                aria-label="Progression du dépôt"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={percent}
+                className="h-1.5 overflow-hidden rounded-full bg-white"
+            >
+                <div className={`h-full rounded-full bg-or transition-[width] duration-200 ${saving ? 'animate-pulse' : ''}`} style={{ width: `${percent}%` }} />
+            </div>
+        </div>
     );
 }

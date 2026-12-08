@@ -9,7 +9,6 @@ import {
     ChevronsLeft,
     ChevronsRight,
     History,
-    KeyRound,
     LayoutDashboard,
     Layers,
     LogOut,
@@ -18,6 +17,7 @@ import {
     Settings,
     Share2,
     Stamp,
+    UserRound,
     Users,
     X,
 } from 'lucide-react';
@@ -26,6 +26,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
 import type { CurrentUser } from '@/api/auth';
 import { canViewDepartments } from '@/api/departments';
+import { Avatar } from '@/components/ui/Avatar';
 import { BrandMark, brandInitials } from '@/components/ui/BrandMark';
 import { IdleSession } from '@/features/auth/IdleSession';
 import { useLogoutConfirm } from '@/features/auth/LogoutConfirm';
@@ -122,7 +123,7 @@ const NAV_GROUPS: NavGroup[] = [
 ];
 
 const EXTRA_CRUMBS: Record<string, string> = {
-    '/profil/mot-de-passe': 'Modifier mon mot de passe',
+    '/profil': 'Mon profil',
     '/acces-refuse': 'Accès refusé',
 };
 
@@ -276,12 +277,9 @@ function Sidebar({ className = '', onClose, collapsed = false, onToggleCollapsed
             {/* Pied de la barre latérale (maquette : .sidebar-foot) : profil, déconnexion, réduction du menu. */}
             {user && (
                 <div className={`flex items-center gap-2.5 border-t border-contour/15 p-3 ${collapsed ? 'flex-col' : ''}`}>
-                    <span
-                        aria-hidden="true"
-                        className="inline-flex size-[30px] shrink-0 items-center justify-center rounded-[9px] border border-or-brun/35 bg-linear-135 from-sable to-contour text-[11px] font-bold text-ebene"
-                    >
-                        {initials(user.name)}
-                    </span>
+                    <Link to="/profil" title="Mon profil" aria-label="Mon profil" className="shrink-0 rounded-[9px]">
+                        <Avatar name={user.name} photoUrl={user.photo_url} />
+                    </Link>
                     {!collapsed && (
                         <div className="min-w-0 flex-1">
                             <b className="block truncate text-[12.5px] font-semibold text-[#EFE7D0]">{user.name}</b>
@@ -373,13 +371,7 @@ function Topbar({ onOpenNav }: { onOpenNav: () => void }) {
     );
 }
 
-function initials(name: string): string {
-    const words = name.trim().split(/\s+/);
-
-    return ((words[0]?.charAt(0) ?? '?') + (words[1]?.charAt(0) ?? '')).toUpperCase();
-}
-
-/** Bloc du profil (maquette : .user-chip) avec son menu : mot de passe et déconnexion. */
+/** Bloc du profil (maquette : .user-chip) avec son menu : Mon profil et déconnexion. */
 function UserMenu() {
     const { data: user } = useCurrentUser();
     const logout = useLogoutConfirm();
@@ -427,12 +419,7 @@ function UserMenu() {
                 aria-label={`Menu du profil de ${user.name}`}
                 className="flex items-center gap-[9px] rounded-[11px] border border-line bg-white py-[5px] pr-2.5 pl-1.5 hover:bg-sable"
             >
-                <span
-                    aria-hidden="true"
-                    className="inline-flex size-[30px] shrink-0 items-center justify-center rounded-[9px] border border-or-brun/35 bg-linear-135 from-sable to-contour text-[11px] font-bold tracking-[0.4px] text-ebene"
-                >
-                    {initials(user.name)}
-                </span>
+                <Avatar name={user.name} photoUrl={user.photo_url} />
                 <span className="hidden min-w-0 text-left leading-[1.15] sm:block">
                     <span className="block max-w-[160px] truncate text-[12.5px] font-semibold text-ebene">{user.name}</span>
                     <span className="block text-[10.5px] font-semibold text-or-brun">
@@ -454,9 +441,9 @@ function UserMenu() {
                         <p className="truncate text-[11.5px] text-ink-3">{user.email}</p>
                     </div>
                     <div className="pt-1.5">
-                        <Link role="menuitem" to="/profil/mot-de-passe" className={itemClass}>
-                            <KeyRound aria-hidden="true" className="size-4 text-or-brun" />
-                            Modifier mon mot de passe
+                        <Link role="menuitem" to="/profil" className={itemClass}>
+                            <UserRound aria-hidden="true" className="size-4 text-or-brun" />
+                            Mon profil
                         </Link>
                         <button
                             type="button"

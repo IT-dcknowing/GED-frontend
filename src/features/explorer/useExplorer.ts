@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 
 import {
     addVersion,
@@ -16,17 +17,23 @@ import {
     listVersions,
     moveDocument,
     moveFolder,
+    pasteItems,
     renameFolder,
     restoreDocument,
     restoreVersion,
     updateDocumentMetadata,
     type BulkAction,
     type DepositPayload,
+    type ExplorerDocument,
     type MetadataPayload,
+    type PastePayload,
     type Space,
     type AccessLevel,
 } from '@/api/explorer';
 import { useShareConfirm, withShareConfirmation } from '@/components/ui/ShareConfirm';
+
+/** Données de l'explorateur réutilisées sans rechargement pendant 30 s (navigation instantanée, 08/12/2026). */
+const FRESH_MS = 30_000;
 
 const KEYS = {
     all: ['explorer'] as const,
@@ -38,7 +45,7 @@ const KEYS = {
 };
 
 export function useExplorerClients(enabled = true) {
-    return useQuery({ queryKey: KEYS.clients, queryFn: listExplorerClients, enabled });
+    return useQuery({ queryKey: KEYS.clients, queryFn: listExplorerClients, enabled, staleTime: FRESH_MS });
 }
 
 export function useTree(space: Space, clientId: number | null) {
@@ -46,6 +53,7 @@ export function useTree(space: Space, clientId: number | null) {
         queryKey: KEYS.tree(space, clientId),
         queryFn: () => fetchTree(space, clientId),
         enabled: space === 'cabinet' || clientId !== null,
+        staleTime: FRESH_MS,
     });
 }
 
@@ -62,7 +70,16 @@ export function useFolderDocuments(folderId: number | null) {
         queryKey: KEYS.documents({ folderId }),
         queryFn: () => listDocuments({ folder_id: folderId! }),
         enabled: folderId !== null,
+        staleTime: FRESH_MS,
     });
+}
+
+/** Préchargement des documents d'un dossier au survol de sa carte (08/12/2026). */
+export function usePrefetchFolder() {
+    const client = useQueryClient();
+
+    return (folderId: number) =>
+        void client.prefetchQuery({ queryKey: KEYS.documents({ folderId }), queryFn: () => listDocuments({ folder_id: folderId }), staleTime: FRESH_MS });
 }
 
 export function useSearchDocuments(space: Space, clientId: number | null, q: string) {
@@ -82,10 +99,33 @@ function useInvalidate() {
     return () => client.invalidateQueries({ queryKey: KEYS.all });
 }
 
+/**
+ * Dépôt (08/12/2026) : progression de l'envoi en pourcentage (null hors envoi) ; les documents
+ * déposés apparaissent aussitôt dans leur dossier, la liste exacte se recharge en arrière-plan.
+ */
 export function useDeposit() {
-    const invalidate = useInvalidate();
+    const client = useQueryClient();
+    const [progress, setProgress] = useState<number | null>(null);
 
-    return useMutation({ mutationFn: (payload: DepositPayload) => depositDocuments(payload), onSuccess: invalidate });
+    const mutation = useMutation({
+        mutationFn: (payload: DepositPayload) => {
+            setProgress(0);
+
+            return depositDocuments(payload, (fraction) => {
+                const percent = Math.round(fraction * 100);
+                setProgress((current) => (current === percent ? current : percent));
+            });
+        },
+        onSuccess: ({ documents, folderId }) => {
+            client.setQueryData<ExplorerDocument[]>(KEYS.documents({ folderId }), (list) =>
+                list ? [...documents, ...list.filter((existing) => !documents.some((added) => added.id === existing.id))] : list,
+            );
+            void client.invalidateQueries({ queryKey: KEYS.all });
+        },
+        onSettled: () => setProgress(null),
+    });
+
+    return { ...mutation, progress };
 }
 
 export function useMoveDocument() {
@@ -109,7 +149,11 @@ export function useUpdateMetadata() {
     });
 }
 
+const TREES = ['explorer', 'tree'] as const;
+type TreeData = Awaited<ReturnType<typeof fetchTree>>;
+
 export function useFolderMutations() {
+    const client = useQueryClient();
     const invalidate = useInvalidate();
     const ask = useShareConfirm();
 
@@ -118,7 +162,21 @@ export function useFolderMutations() {
             mutationFn: ({ parentId, name, accessLevel }: { parentId: number | null; name: string; accessLevel?: AccessLevel }) => createFolder(parentId, name, accessLevel),
             onSuccess: invalidate,
         }),
-        rename: useMutation({ mutationFn: ({ id, name }: { id: number; name: string }) => renameFolder(id, name), onSuccess: invalidate }),
+        // Renommage optimiste (08/12/2026) : le nouveau nom s'affiche tout de suite, l'ancien revient si le serveur refuse.
+        rename: useMutation({
+            mutationFn: ({ id, name }: { id: number; name: string }) => renameFolder(id, name),
+            onMutate: async ({ id, name }) => {
+                await client.cancelQueries({ queryKey: TREES });
+                const previous = client.getQueriesData<TreeData>({ queryKey: TREES });
+                client.setQueriesData<TreeData>({ queryKey: TREES }, (data) =>
+                    data ? { ...data, folders: data.folders.map((folder) => (folder.id === id ? { ...folder, name } : folder)) } : data,
+                );
+
+                return { previous };
+            },
+            onError: (_error, _variables, context) => context?.previous.forEach(([key, data]) => client.setQueryData(key, data)),
+            onSettled: invalidate,
+        }),
         move: useMutation({
             mutationFn: ({ id, destinationId }: { id: number; destinationId: number }) => withShareConfirmation(ask, (confirm) => moveFolder(id, destinationId, confirm)),
             onSuccess: invalidate,
@@ -173,6 +231,17 @@ export function useBulkAction() {
     return useMutation({
         mutationFn: ({ action, ids, destinationId, reason }: { action: BulkAction; ids: number[]; destinationId?: number; reason?: string }) =>
             withShareConfirmation(ask, (confirm) => bulkAction(action, ids, { destination_id: destinationId, reason, confirm_share: confirm })),
+        onSuccess: invalidate,
+    });
+}
+
+/** Coller (Ctrl+V, 08/12/2026) : copie ou déplacement des éléments du presse-papiers. */
+export function usePaste() {
+    const invalidate = useInvalidate();
+    const ask = useShareConfirm();
+
+    return useMutation({
+        mutationFn: (payload: PastePayload) => withShareConfirmation(ask, (confirm) => pasteItems(payload, confirm)),
         onSuccess: invalidate,
     });
 }

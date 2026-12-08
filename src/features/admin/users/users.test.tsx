@@ -307,6 +307,30 @@ describe('création d’un compte', () => {
         expect(warning).toHaveTextContent('Renvoyer l’invitation');
     });
 
+    it('répond sans attendre l’e-mail, puis annonce l’envoi dès qu’il est fait (08/12/2026)', async () => {
+        const user = userEvent.setup();
+        const created = { ...FATOU, id: 9, name: 'Claire Mensah', email: 'c.mensah@exemple.test' };
+        vi.mocked(createUser).mockResolvedValue({
+            user: { ...created, invitation: { status: 'en_attente', label: 'Invitation en attente', sent_at: null, expires_at: null, error: null } },
+            credentialsSent: null,
+            message: 'Compte créé. L’invitation est en cours d’envoi à c.mensah@exemple.test : son état s’affiche sur le compte.',
+        });
+        vi.mocked(getUser).mockResolvedValue({ ...created, invitation: { status: 'envoyee', label: 'Invitation envoyée', sent_at: '2026-12-08T10:00:00+00:00', expires_at: '2026-12-09T10:00:00+00:00', error: null } });
+        renderApp(PATH);
+
+        await user.click(await screen.findByRole('button', { name: 'Ajouter un utilisateur' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Nouveau compte' });
+        await user.type(within(dialog).getByLabelText('Nom complet'), 'Claire Mensah');
+        await user.type(within(dialog).getByLabelText('Adresse e-mail professionnelle'), 'c.mensah@exemple.test');
+        await user.selectOptions(within(dialog).getByLabelText('Rôle'), 'auditeur');
+        await user.click(within(dialog).getByRole('button', { name: 'Créer le compte' }));
+
+        const messages = screen.getByLabelText('Messages de l’application');
+        expect(await within(messages).findByText(/en cours d’envoi/)).toBeInTheDocument();
+        expect(await within(messages).findByText('Invitation envoyée', undefined, { timeout: 5000 })).toBeInTheDocument();
+        expect(getUser).toHaveBeenCalledWith(9);
+    }, 15000);
+
     it('affiche sur le bon champ l’erreur renvoyée par le serveur', async () => {
         const user = userEvent.setup();
         vi.mocked(createUser).mockRejectedValue(validationError('email', 'Un compte existe déjà avec cette adresse e-mail.'));

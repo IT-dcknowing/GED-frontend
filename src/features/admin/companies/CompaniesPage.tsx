@@ -13,12 +13,14 @@ import { useToast } from '@/components/ui/Toast';
 import { CompaniesTable } from '@/features/admin/companies/CompaniesTable';
 import { CompanyAdministratorDialog } from '@/features/admin/companies/CompanyAdministratorDialog';
 import { CompanyFormDialog } from '@/features/admin/companies/CompanyFormDialog';
+import { useAnnounceCredentials } from '@/features/admin/users/invitationWatch';
 import { useCompanies, useSetCompanyActive } from '@/features/admin/companies/useCompaniesModule';
 
 
 /** Module « Compagnies » du Super Administrateur (étape A, décision M1). */
 export function CompaniesPage() {
     const toast = useToast();
+    const announceCredentials = useAnnounceCredentials();
 
     const [searchInput, setSearchInput] = useState('');
     const [filters, setFilters] = useState<CompanyFilters>({ search: '', status: '', page: 1 });
@@ -167,12 +169,10 @@ export function CompaniesPage() {
             <CompanyAdministratorDialog
                 company={adminFor}
                 onClose={() => setAdminFor(null)}
-                onCreated={(_user, sent) => {
+                onCreated={(user, sent) => {
                     setAdminFor(null);
-                    // Invitation envoyée par e-mail ; en cas d'échec de la messagerie, avertissement avec sa cause.
-                    toast(sent.credentialsSent
-                        ? { tone: 'success', title: 'Administrateur créé', message: sent.message }
-                        : { tone: 'warning', title: 'Invitation non envoyée', message: sent.message });
+                    // Invitation envoyée par e-mail juste après la réponse ; son résultat s'annonce dès qu'il est connu.
+                    announceCredentials('Administrateur créé', sent, user);
                 }}
             />
 

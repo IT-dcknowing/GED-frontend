@@ -38,6 +38,25 @@ describe('dépôt de nombreux fichiers (02/12/2026)', () => {
         expect(result.folderId).toBe(7);
     });
 
+    it('suit la progression de l’envoi sur l’ensemble des lots (08/12/2026)', async () => {
+        vi.spyOn(api, 'post').mockImplementation(async (_url, form, config) => {
+            config?.onUploadProgress?.({ loaded: 50, total: 100, bytes: 50, lengthComputable: true });
+            config?.onUploadProgress?.({ loaded: 100, total: 100, bytes: 50, lengthComputable: true });
+
+            return { data: { data: (form as FormData).getAll('files[]').map((_, i) => ({ id: i })), folder_id: 7 } };
+        });
+        const steps: number[] = [];
+
+        await depositDocuments(payload(40), (fraction) => steps.push(Math.round(fraction * 100)));
+
+        // Deux lots de taille voisine : chacun compte pour la moitié environ, la progression ne recule jamais.
+        expect(steps).toHaveLength(4);
+        expect(steps).toEqual([...steps].sort((x, y) => x - y));
+        expect(steps[1]).toBeGreaterThanOrEqual(45);
+        expect(steps[1]).toBeLessThanOrEqual(55);
+        expect(steps[3]).toBe(100);
+    });
+
     it('signale les fichiers déjà déposés quand un lot suivant échoue', async () => {
         const refusal = new AxiosError('422', 'ERR_BAD_REQUEST', { headers: new AxiosHeaders() });
         vi.spyOn(api, 'post')

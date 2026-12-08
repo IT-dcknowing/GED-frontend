@@ -101,9 +101,13 @@ export async function getUser(id: number): Promise<AdminUser> {
  * Identifiants (08/12/2026) : le mot de passe n'est jamais renvoyé à l'administrateur. Il est envoyé
  * par e-mail au titulaire du compte, avec son adresse de connexion ; seul le résultat de l'envoi revient.
  */
-export type CredentialsOutcome = { credentialsSent: boolean; message: string };
+export type CredentialsOutcome = {
+    /** null : envoi en cours, fait juste après la réponse (08/12/2026) ; l'état s'affiche sur le compte. */
+    credentialsSent: boolean | null;
+    message: string;
+};
 
-type CredentialsBody = { credentials_sent: boolean; message: string };
+type CredentialsBody = { credentials_sent: boolean | null; message: string };
 
 const outcome = (body: CredentialsBody): CredentialsOutcome => ({ credentialsSent: body.credentials_sent, message: body.message });
 

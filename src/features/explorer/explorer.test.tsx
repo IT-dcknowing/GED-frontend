@@ -18,6 +18,7 @@ import {
     listExplorerClients,
     listTrash,
     listVersions,
+    pasteItems,
     restoreDocument,
     type ExplorerDocument,
     type ExplorerFolder,
@@ -53,6 +54,7 @@ vi.mock('@/api/explorer', async (importOriginal) => ({
     checkZip: vi.fn(),
     createFolder: vi.fn(),
     restoreVersion: vi.fn(),
+    pasteItems: vi.fn(),
 }));
 
 vi.mock('@/api/shares', async (importOriginal) => ({
@@ -178,6 +180,7 @@ beforeEach(() => {
     vi.mocked(createFolder).mockReset().mockResolvedValue();
     vi.mocked(checkZip).mockReset();
     vi.mocked(restoreVersion).mockReset();
+    vi.mocked(pasteItems).mockReset();
 });
 
 describe('Explorateur documentaire', () => {
@@ -664,5 +667,98 @@ describe('Explorateur : traitements des documents (étape 3)', () => {
         const deposit = await screen.findByRole('dialog', { name: 'Déposer un document' });
 
         expect(within(deposit).queryByRole('button', { name: 'Ajouter un type de document' })).not.toBeInTheDocument();
+    }, 30000);
+});
+
+describe('Explorateur : copier, couper, coller (08/12/2026)', () => {
+    const ORANGE = f(8, 7, 'Fournisseur Orange', { kind: 'free', custom: true, level: 4, code: '01', can: { ...can, move: true, copy: true } });
+
+    beforeEach(() => {
+        vi.mocked(fetchTree).mockResolvedValue({ folders: [...TREE, ORANGE], meta: { max_level: 4, can_upload: true, can_manage_folders: true } });
+        vi.mocked(listDocuments).mockImplementation(async (params) => (params.folder_id === 7 ? [{ ...DOC, can: { ...DOC.can, copy: true } }] : []));
+    });
+
+    it('copie un document avec Ctrl+C et le colle avec Ctrl+V dans le dossier ouvert', async () => {
+        const user = userEvent.setup();
+        vi.mocked(pasteItems).mockResolvedValue({ done: [{ id: 11, name: DOC.name, type: 'document' }], skipped: [], message: '1 élément(s) copié(s).' });
+        renderApp(PATH);
+        await openFolder(user, ...ACHATS);
+
+        // Rien de sélectionné : un rappel, aucun presse-papiers.
+        await user.keyboard('{Control>}c{/Control}');
+        expect(await screen.findByText('Aucun élément sélectionné')).toBeInTheDocument();
+
+        await user.click(await screen.findByRole('checkbox', { name: `Sélectionner ${DOC.name}` }));
+        expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' })).toHaveTextContent('Ctrl+C copier · Ctrl+X couper');
+        await user.keyboard('{Control>}c{/Control}');
+        expect(await screen.findByText('1 élément copié')).toBeInTheDocument();
+        expect(screen.getByText(/pour les coller ici/)).toBeInTheDocument();
+
+        await openFolder(user, '01 Fournisseur Orange');
+        expect(await screen.findByRole('heading', { level: 2, name: '01 Fournisseur Orange' })).toBeInTheDocument();
+        await user.keyboard('{Control>}v{/Control}');
+
+        await waitFor(() => expect(pasteItems).toHaveBeenCalledTimes(1));
+        expect(vi.mocked(pasteItems).mock.calls[0]?.[0]).toEqual({ mode: 'copy', destinationId: 8, documents: [11], folders: [] });
+        expect(await screen.findByText('1 élément(s) copié(s).')).toBeInTheDocument();
+        // Après une copie, le presse-papiers reste disponible pour coller ailleurs.
+        expect(screen.getByText(/pour les coller ici/)).toBeInTheDocument();
+        await user.keyboard('{Escape}');
+        await waitFor(() => expect(screen.queryByText(/pour les coller ici/)).not.toBeInTheDocument());
+    }, 30000);
+
+    it('coupe un dossier ajouté et demande un motif quand le serveur l’exige', async () => {
+        const user = userEvent.setup();
+        const reasonError = Object.assign(new Error('422'), {
+            isAxiosError: true,
+            response: { status: 422, data: { message: 'Motif obligatoire.', errors: { reason: ['Document validé : un motif de 10 caractères au moins est obligatoire pour le déplacer.'] } } },
+        });
+        vi.mocked(pasteItems)
+            .mockRejectedValueOnce(reasonError)
+            .mockResolvedValueOnce({ done: [{ id: 8, name: 'Fournisseur Orange', type: 'folder' }], skipped: [], message: '1 élément(s) déplacé(s).' });
+        renderApp(PATH);
+        await openFolder(user, ...ACHATS);
+
+        await user.click(await screen.findByRole('checkbox', { name: 'Sélectionner le dossier 01 Fournisseur Orange' }));
+        await user.keyboard('{Control>}x{/Control}');
+        expect(await screen.findByText('1 élément coupé')).toBeInTheDocument();
+
+        // Un dossier qui ne reçoit pas de documents directement reste une destination : on y colle le dossier.
+        const crumbs = screen.getByRole('navigation', { name: 'Fil du dossier' });
+        await user.click(within(crumbs).getByRole('button', { name: 'KANGA DISTRIBUTION' }));
+        await openFolder(user, '00_PERMANENT', '01 Juridique');
+        await user.keyboard('{Control>}v{/Control}');
+
+        const dialog = await screen.findByRole('dialog', { name: /Motif du déplacement/ });
+        await user.type(within(dialog).getByRole('textbox'), 'Erreur de classement');
+        await user.click(within(dialog).getByRole('button', { name: 'Coller' }));
+
+        await waitFor(() => expect(pasteItems).toHaveBeenCalledTimes(2));
+        expect(vi.mocked(pasteItems).mock.calls[1]?.[0]).toEqual({ mode: 'cut', destinationId: 4, documents: [], folders: [8], reason: 'Erreur de classement' });
+        expect(await screen.findByText('1 élément(s) déplacé(s).')).toBeInTheDocument();
+        // Après un déplacement, le presse-papiers est vidé.
+        expect(screen.queryByText(/coupé\./)).not.toBeInTheDocument();
+    }, 30000);
+
+    it('ne colle pas dans un autre client', async () => {
+        const user = userEvent.setup();
+        vi.mocked(listExplorerClients).mockResolvedValue({
+            clients: [
+                { id: 1, code: 'CLI-0042', name: 'KANGA DISTRIBUTION', inbox_count: 2, exercises: [2026] },
+                { id: 2, code: 'CLI-0050', name: 'SOTRA', inbox_count: 0, exercises: [2026] },
+            ],
+            cabinet: true,
+        });
+        renderApp(PATH);
+        await openFolder(user, ...ACHATS);
+        await user.click(await screen.findByRole('checkbox', { name: `Sélectionner ${DOC.name}` }));
+        await user.keyboard('{Control>}c{/Control}');
+
+        await user.click(within(screen.getByRole('navigation', { name: 'Fil du dossier' })).getByRole('button', { name: 'Espace Clients' }));
+        await openFolder(user, 'SOTRA', 'EX_2026', '01 Pièces comptables', '01 Achats');
+        await user.keyboard('{Control>}v{/Control}');
+
+        expect(await screen.findByText(/On colle dans le même dossier client/)).toBeInTheDocument();
+        expect(pasteItems).not.toHaveBeenCalled();
     }, 30000);
 });

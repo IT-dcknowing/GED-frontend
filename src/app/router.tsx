@@ -1,4 +1,4 @@
-import { createBrowserRouter, type RouteObject } from 'react-router';
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 
 import { GuestOnly, RequireAuth, RequireModule, RequirePasswordChange } from '@/app/guards';
 import { AppLayout } from '@/app/layout/AppLayout';
@@ -12,7 +12,6 @@ import { AccessDeniedPage } from '@/features/errors/AccessDeniedPage';
 import { NotFoundPage } from '@/features/errors/NotFoundPage';
 import { RouteErrorPage } from '@/features/errors/RouteErrorPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
-import { ChangePasswordPage } from '@/features/profile/ChangePasswordPage';
 
 export const routes: RouteObject[] = [
     {
@@ -41,7 +40,9 @@ export const routes: RouteObject[] = [
                         element: <AppLayout />,
                         children: [
                             { path: '/', element: <DashboardPage /> },
-                            { path: '/profil/mot-de-passe', element: <ChangePasswordPage /> },
+                            // Mon profil (08/12/2026) : photo, informations et sécurité ; l'ancienne adresse y mène.
+                            { path: '/profil', lazy: () => import('@/features/profile/route') },
+                            { path: '/profil/mot-de-passe', element: <Navigate to="/profil" replace /> },
                             { path: '/acces-refuse', element: <AccessDeniedPage /> },
                             // Module chargé à la demande : son code n'est téléchargé qu'à l'ouverture.
                             { path: '/administration/utilisateurs', lazy: () => import('@/features/admin/users/route') },

@@ -41,6 +41,7 @@ export function DocumentsTable({
     compact = false,
     checked,
     onCheck,
+    cut,
 }: {
     documents: ExplorerDocument[];
     selectedId: number | null;
@@ -52,6 +53,8 @@ export function DocumentsTable({
     /** Sélection multiple (étape 2, B1) : documents cochés et changement de sélection. */
     checked?: Set<number>;
     onCheck?: (ids: number[], on: boolean) => void;
+    /** Documents coupés (Ctrl+X), affichés en grisé. */
+    cut?: Set<number>;
 }) {
     const selectable = checked !== undefined && onCheck !== undefined;
     const allChecked = selectable && documents.length > 0 && documents.every((d) => checked.has(d.id));
@@ -96,7 +99,7 @@ export function DocumentsTable({
                             aria-selected={doc.id === selectedId}
                             onClick={() => onSelect(doc)}
                             onDoubleClick={() => onView(doc)}
-                            className={`cursor-pointer border-b border-line-soft last:border-b-0 ${doc.id === selectedId || checked?.has(doc.id) ? 'bg-sable' : 'hover:bg-sable/40'}`}
+                            className={`cursor-pointer border-b border-line-soft last:border-b-0 ${doc.id === selectedId || checked?.has(doc.id) ? 'bg-sable' : 'hover:bg-sable/40'} ${cut?.has(doc.id) ? 'opacity-50' : ''}`}
                         >
                             {selectable && (
                                 <td className="w-[36px] py-2 pr-0 pl-3" onClick={(event) => event.stopPropagation()}>

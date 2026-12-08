@@ -1,7 +1,7 @@
 import { Plus, Search, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import type { AdminUser, CredentialsOutcome, UserFilters } from "@/api/admin";
+import type { AdminUser, UserFilters } from "@/api/admin";
 import { apiErrorMessage } from "@/api/client";
 import { FormAlert } from "@/components/form/FormAlert";
 import { Select } from "@/components/form/SelectField";
@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Pagination } from "@/components/ui/Pagination";
 import { useToast } from "@/components/ui/Toast";
 import { GroupsPanel } from "@/features/admin/users/GroupsPanel";
+import { useAnnounceCredentials } from "@/features/admin/users/invitationWatch";
 import { LoginRulesPanel } from "@/features/admin/users/LoginRulesPanel";
 import { UserDetailsDialog } from "@/features/admin/users/UserDetailsDialog";
 import { UserFormDialog } from "@/features/admin/users/UserFormDialog";
@@ -77,14 +78,10 @@ export function UsersPage() {
     const showError = (title: string, error: unknown) =>
         toast({ tone: "error", title, message: apiErrorMessage(error) });
 
-    // Invitation envoyée par e-mail au titulaire (le mot de passe n'est jamais affiché) ; échec de la
-    // messagerie : avertissement avec sa cause, « Renvoyer l'invitation » une fois le problème corrigé.
-    const announceCredentials = (title: string, sent: CredentialsOutcome) =>
-        toast(
-            sent.credentialsSent
-                ? { tone: "success", title, message: sent.message }
-                : { tone: "warning", title: "Invitation non envoyée", message: sent.message },
-        );
+    // Invitation envoyée par e-mail au titulaire (le mot de passe n'est jamais affiché), juste après la
+    // réponse : son résultat s'annonce dès qu'il est connu ; échec de la messagerie : avertissement avec
+    // sa cause, « Renvoyer l'invitation » une fois le problème corrigé.
+    const announceCredentials = useAnnounceCredentials();
 
     const toggleActive = (user: AdminUser, active: boolean) => {
         if (!active) {
@@ -130,7 +127,7 @@ export function UsersPage() {
         resetPassword.mutate(user.id, {
             onSuccess: (sent) => {
                 setDetailsId(null);
-                announceCredentials("Invitation renvoyée", sent);
+                announceCredentials("Invitation renvoyée", sent, user);
             },
             onError: (error) => showError("Renvoi impossible", error),
             onSettled: () => setToReset(null),
@@ -347,9 +344,9 @@ export function UsersPage() {
                     (company) => company.is_active,
                 )}
                 onClose={() => setFormUser(undefined)}
-                onCreated={(_user, sent) => {
+                onCreated={(created, sent) => {
                     setFormUser(undefined);
-                    announceCredentials("Compte créé", sent);
+                    announceCredentials("Compte créé", sent, created);
                 }}
                 onUpdated={(user) => {
                     setFormUser(undefined);

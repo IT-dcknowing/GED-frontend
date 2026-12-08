@@ -23,9 +23,12 @@ export function BulkBar({
     onSubmit,
     onTrash,
     onClear,
+    hint,
 }: {
     count: number;
     can: BulkCan;
+    /** Rappel des raccourcis (copier, couper). */
+    hint?: string;
     onZip: () => void;
     onMove: () => void;
     onSubmit: () => void;
@@ -40,6 +43,7 @@ export function BulkBar({
             <button type="button" onClick={onClear} className="h-[30px] rounded-lg px-2.5 text-xs font-semibold text-[#cbc2ab] hover:bg-white/10 hover:text-white">
                 Désélectionner
             </button>
+            {hint && <span className="hidden text-[11.5px] text-[#cbc2ab] md:inline">{hint}</span>}
             <span className="flex-1" />
             {can.download && (
                 <Button size="sm" variant="secondary" onClick={onZip} icon={<Download aria-hidden="true" className="size-3.5" />}>
@@ -128,8 +132,8 @@ function SkippedList({ skipped }: { skipped: BulkResult['skipped'] }) {
     return (
         <ul className="mt-2 grid max-h-[40vh] gap-1.5 overflow-y-auto rounded-[10px] border border-line-soft p-2">
             {skipped.map((item) => (
-                <li key={item.id} className="text-[12.5px]">
-                    <span className="block truncate font-mono text-[12px] text-ebene">{item.name ?? `Document n° ${item.id}`}</span>
+                <li key={`${item.type ?? 'document'}-${item.id}`} className="text-[12.5px]">
+                    <span className="block truncate font-mono text-[12px] text-ebene">{item.name ?? `${item.type === 'folder' ? 'Dossier' : 'Document'} n° ${item.id}`}</span>
                     <span className="block text-ink-3">{item.reason}</span>
                 </li>
             ))}
@@ -146,14 +150,14 @@ export function BulkResultDialog({ result, onClose }: { result: BulkResult | nul
             icon={CircleAlert}
             tone="gold"
             title={result?.message ?? ''}
-            subtitle={`${result?.skipped.length ?? 0} document(s) ignoré(s)`}
+            subtitle={`${result?.skipped.length ?? 0} ${result?.skipped.some((item) => item.type === 'folder') ? 'élément(s)' : 'document(s)'} ignoré(s)`}
             footer={
                 <Button onClick={onClose} data-autofocus>
                     Fermer
                 </Button>
             }
         >
-            <p className="text-[13px] text-ink-2">Ces documents n'ont pas été traités :</p>
+            <p className="text-[13px] text-ink-2">{result?.skipped.some((item) => item.type === 'folder') ? "Ces éléments n'ont pas été traités :" : "Ces documents n'ont pas été traités :"}</p>
             {result && <SkippedList skipped={result.skipped} />}
         </Modal>
     );

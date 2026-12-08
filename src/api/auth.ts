@@ -27,6 +27,11 @@ export type CurrentUser = {
         internal_space_label?: string;
     } | null;
     is_primary?: boolean;
+    /** Profil (08/12/2026) : photo servie par l'API (adresse qui change avec la photo), téléphone, fonction. */
+    photo_url?: string | null;
+    phone?: string | null;
+    job_title?: string | null;
+    created_at?: string | null;
     must_change_password: boolean;
     last_login_at: string | null;
 };

@@ -184,7 +184,7 @@ export async function createCompanyAdministrator(
     companyId: number,
     payload: CompanyAdministratorPayload,
 ): Promise<{ user: AdminUser } & CredentialsOutcome> {
-    const { data } = await api.post<{ data: AdminUser; credentials_sent: boolean; message: string }>(`/companies/${companyId}/administrators`, payload);
+    const { data } = await api.post<{ data: AdminUser; credentials_sent: boolean | null; message: string }>(`/companies/${companyId}/administrators`, payload);
 
     return { user: data.data, credentialsSent: data.credentials_sent, message: data.message };
 }

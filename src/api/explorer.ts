@@ -29,7 +29,7 @@ export type ExplorerFolder = {
     custom: boolean;
     documents_count: number;
     accepts_documents: boolean;
-    can: { add_folder: boolean; rename: boolean; move: boolean; delete: boolean };
+    can: { add_folder: boolean; rename: boolean; move: boolean; delete: boolean; copy?: boolean };
 };
 
 /** can_add_rubric : nouvelle rubrique de premier niveau dans l'Espace Cabinet (décision D1). */
@@ -96,7 +96,7 @@ export type ExplorerDocument = {
     /** Corbeille (lot 3.6). */
     deleted_at?: string | null;
     deleted_by?: string | null;
-    can: { download: boolean; move: boolean; edit?: boolean; reason_required?: boolean; add_version?: boolean; delete?: boolean; restore?: boolean; submit?: boolean; validate?: boolean; share?: boolean };
+    can: { download: boolean; move: boolean; copy?: boolean; edit?: boolean; reason_required?: boolean; add_version?: boolean; delete?: boolean; restore?: boolean; submit?: boolean; validate?: boolean; share?: boolean };
 };
 
 export type DepositPayload = {
@@ -166,13 +166,22 @@ export class PartialDepositError extends Error {
     }
 }
 
-export async function depositDocuments(payload: DepositPayload): Promise<{ documents: ExplorerDocument[]; folderId: number }> {
+/**
+ * onProgress (08/12/2026) : part envoyée de l'ensemble des fichiers, de 0 à 1, tous lots confondus ;
+ * à 1, les fichiers sont transmis et le serveur les enregistre.
+ */
+export async function depositDocuments(payload: DepositPayload, onProgress?: (fraction: number) => void): Promise<{ documents: ExplorerDocument[]; folderId: number }> {
     const documents: ExplorerDocument[] = [];
     let folderId = 0;
+    const totalBytes = Math.max(1, payload.files.reduce((sum, file) => sum + file.size, 0));
+    let sentBytes = 0;
 
     for (let start = 0; start < payload.files.length; start += DEPOSIT_BATCH_SIZE) {
+        const files = payload.files.slice(start, start + DEPOSIT_BATCH_SIZE);
+        const batchBytes = files.reduce((sum, file) => sum + file.size, 0);
         try {
-            const batch = await depositBatch({ ...payload, files: payload.files.slice(start, start + DEPOSIT_BATCH_SIZE) });
+            const batch = await depositBatch({ ...payload, files }, (ratio) => onProgress?.(Math.min(1, (sentBytes + batchBytes * ratio) / totalBytes)));
+            sentBytes += batchBytes;
             documents.push(...batch.documents);
             folderId = batch.folderId;
         } catch (error) {
@@ -184,7 +193,7 @@ export async function depositDocuments(payload: DepositPayload): Promise<{ docum
     return { documents, folderId };
 }
 
-async function depositBatch(payload: DepositPayload): Promise<{ documents: ExplorerDocument[]; folderId: number }> {
+async function depositBatch(payload: DepositPayload, onProgress?: (ratio: number) => void): Promise<{ documents: ExplorerDocument[]; folderId: number }> {
     const form = new FormData();
     form.append('space', payload.space);
     if (payload.client_id) form.append('client_id', String(payload.client_id));
@@ -200,7 +209,9 @@ async function depositBatch(payload: DepositPayload): Promise<{ documents: Explo
     if (payload.submit === false) form.append('submit', '0');
     (payload.share_with ?? []).forEach((id) => form.append('share_with[]', String(id)));
 
-    const { data } = await api.post<{ data: ExplorerDocument[]; folder_id: number }>('/documents', form);
+    const { data } = await api.post<{ data: ExplorerDocument[]; folder_id: number }>('/documents', form, {
+        onUploadProgress: (event) => onProgress?.(event.total ? event.loaded / event.total : 0),
+    });
 
     return { documents: data.data, folderId: data.folder_id };
 }
@@ -272,8 +283,8 @@ export async function restoreVersion(id: number, versionId: number, comment: str
 
 /** Résultat d'une action groupée (étape 2, B1) : documents traités et documents ignorés avec leur motif. */
 export type BulkResult = {
-    done: { id: number; name: string }[];
-    skipped: { id: number; name: string | null; reason: string }[];
+    done: { id: number; name: string; type?: 'document' | 'folder' }[];
+    skipped: { id: number; name: string | null; reason: string; type?: 'document' | 'folder' }[];
     message: string;
 };
 
@@ -285,6 +296,24 @@ export async function bulkAction(action: BulkAction, ids: number[], extra: { des
         destination_id: extra.destination_id,
         reason: extra.reason?.trim() || undefined,
         confirm_share: extra.confirm_share || undefined,
+    });
+
+    return data;
+}
+
+/** Copier (Ctrl+C) ou couper (Ctrl+X) puis coller (Ctrl+V) dans l'Explorateur (08/12/2026). */
+export type PasteMode = 'copy' | 'cut';
+
+export type PastePayload = { mode: PasteMode; destinationId: number; documents: number[]; folders: number[]; reason?: string };
+
+export async function pasteItems(payload: PastePayload, confirmShare = false): Promise<BulkResult> {
+    const { data } = await api.post<BulkResult>('/clipboard/paste', {
+        mode: payload.mode,
+        destination_id: payload.destinationId,
+        documents: payload.documents,
+        folders: payload.folders,
+        reason: payload.reason?.trim() || undefined,
+        confirm_share: confirmShare || undefined,
     });
 
     return data;

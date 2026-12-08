@@ -6,6 +6,8 @@ import { useNavigate } from 'react-router';
 import { listNotifications, readAllNotifications, readNotification, type AppNotification } from '@/api/header';
 import { formatDateTime } from '@/lib/format';
 
+type NotificationList = Awaited<ReturnType<typeof listNotifications>>;
+
 const ICONS: Record<string, LucideIcon> = { stamp: Stamp, 'circle-check': CircleCheck, 'circle-x': CircleX, pencil: PenLine, share: Share2, archive: Archive, 'lock-open': LockOpen, calendar: Calendar, 'hard-drive': HardDrive, 'shield-alert': ShieldAlert };
 const TONES: Record<string, string> = { 'circle-check': 'bg-ok-bg text-ok', 'circle-x': 'bg-danger-bg text-danger' };
 
@@ -20,8 +22,16 @@ export function NotificationBell() {
     const box = useRef<HTMLDivElement>(null);
     const list = useQuery({ queryKey: ['notifications'], queryFn: listNotifications, refetchInterval: 60 * 1000, staleTime: 30 * 1000, meta: { silent: true } });
     const refresh = () => void client.invalidateQueries({ queryKey: ['notifications'] });
-    const readOne = useMutation({ mutationFn: (id: number) => readNotification(id), onSuccess: refresh });
-    const readAll = useMutation({ mutationFn: readAllNotifications, onSuccess: refresh });
+    // Lecture optimiste (08/12/2026) : le compteur baisse au clic ; la liste se recharge ensuite.
+    const markRead = (id: number | null) =>
+        client.setQueryData<NotificationList>(['notifications'], (data) => {
+            if (!data) return data;
+            const items = data.data.map((n) => (id === null || n.id === id ? { ...n, read: true } : n));
+
+            return { ...data, data: items, unread: id === null ? 0 : Math.max(0, data.unread - (data.data.some((n) => n.id === id && !n.read) ? 1 : 0)) };
+        });
+    const readOne = useMutation({ mutationFn: (id: number) => readNotification(id), onMutate: (id) => markRead(id), onSettled: refresh });
+    const readAll = useMutation({ mutationFn: () => readAllNotifications(), onMutate: () => markRead(null), onSettled: refresh });
     const unread = list.data?.unread ?? 0;
 
     useEffect(() => {
