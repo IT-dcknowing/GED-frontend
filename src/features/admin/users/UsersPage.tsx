@@ -77,13 +77,13 @@ export function UsersPage() {
     const showError = (title: string, error: unknown) =>
         toast({ tone: "error", title, message: apiErrorMessage(error) });
 
-    // Identifiants envoyés par e-mail au titulaire (le mot de passe n'est jamais affiché) ; échec de la
-    // messagerie : avertissement, « Renvoyer les identifiants » une fois la messagerie rétablie.
+    // Invitation envoyée par e-mail au titulaire (le mot de passe n'est jamais affiché) ; échec de la
+    // messagerie : avertissement avec sa cause, « Renvoyer l'invitation » une fois le problème corrigé.
     const announceCredentials = (title: string, sent: CredentialsOutcome) =>
         toast(
             sent.credentialsSent
                 ? { tone: "success", title, message: sent.message }
-                : { tone: "warning", title: "Identifiants non envoyés", message: sent.message },
+                : { tone: "warning", title: "Invitation non envoyée", message: sent.message },
         );
 
     const toggleActive = (user: AdminUser, active: boolean) => {
@@ -130,9 +130,9 @@ export function UsersPage() {
         resetPassword.mutate(user.id, {
             onSuccess: (sent) => {
                 setDetailsId(null);
-                announceCredentials("Identifiants renvoyés", sent);
+                announceCredentials("Invitation renvoyée", sent);
             },
-            onError: (error) => showError("Réinitialisation impossible", error),
+            onError: (error) => showError("Renvoi impossible", error),
             onSettled: () => setToReset(null),
         });
     };
@@ -395,7 +395,7 @@ export function UsersPage() {
 
             <ConfirmDialog
                 open={toReset !== null}
-                title="Renvoyer de nouveaux identifiants ?"
+                title="Renvoyer l’invitation ?"
                 subtitle={
                     toReset ? `${toReset.name} · ${toReset.email}` : undefined
                 }
@@ -404,7 +404,8 @@ export function UsersPage() {
                 onConfirm={confirmReset}
                 onCancel={() => setToReset(null)}
             >
-                Un nouveau mot de passe sera généré et{" "}
+                Un nouveau mot de passe temporaire, valable une durée limitée,
+                sera généré et{" "}
                 <strong>envoyé par e-mail à la personne</strong> : il ne vous
                 sera pas affiché. L'ancien mot de passe ne fonctionnera plus,{" "}
                 <strong>toutes les sessions de ce compte seront fermées</strong>{" "}

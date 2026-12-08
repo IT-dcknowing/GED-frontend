@@ -8,6 +8,7 @@ import {
     customizeRole,
     deleteRole,
     resetRoleCustomization,
+    resetUserPassword,
     getUser,
     listDepartments,
     listLoginRules,
@@ -289,7 +290,7 @@ describe('création d’un compte', () => {
         vi.mocked(createUser).mockResolvedValue({
             user: { ...FATOU, id: 9, name: 'Claire Mensah', email: 'c.mensah@exemple.test' },
             credentialsSent: false,
-            message: 'Compte créé. L\'e-mail des identifiants n\'a pas pu être envoyé : vérifiez la messagerie du serveur, puis utilisez « Renvoyer les identifiants » sur ce compte.',
+            message: 'Compte créé. L’invitation n’a pas pu être envoyée : le serveur de messagerie est injoignable. Corrigez le problème, puis utilisez « Renvoyer l’invitation » sur ce compte.',
         });
         renderApp(PATH);
 
@@ -301,8 +302,9 @@ describe('création d’un compte', () => {
         await user.click(within(dialog).getByRole('button', { name: 'Créer le compte' }));
 
         const warning = await within(screen.getByLabelText('Messages de l’application')).findByRole('alert');
-        expect(warning).toHaveTextContent('Identifiants non envoyés');
-        expect(warning).toHaveTextContent('Renvoyer les identifiants');
+        expect(warning).toHaveTextContent('Invitation non envoyée');
+        expect(warning).toHaveTextContent('le serveur de messagerie est injoignable');
+        expect(warning).toHaveTextContent('Renvoyer l’invitation');
     });
 
     it('affiche sur le bon champ l’erreur renvoyée par le serveur', async () => {
@@ -395,6 +397,51 @@ describe('fiche du compte (A4)', () => {
         await waitFor(() => expect(vi.mocked(unlockUser).mock.calls[0]?.[0]).toBe(2));
         expect(await screen.findByText('Compte déverrouillé')).toBeInTheDocument();
     });
+});
+
+describe('invitations (08/12/2026)', () => {
+    const FAILED: AdminUser = {
+        ...FATOU,
+        locked_until: null,
+        invitation: { status: 'echec', label: 'Invitation non envoyée', sent_at: null, expires_at: '2026-12-09T10:00:00+00:00', error: 'Le serveur de messagerie est injoignable.' },
+    };
+    const SENT: AdminUser = {
+        ...ADMIN_ROW,
+        id: 3,
+        name: 'Koffi Yao',
+        email: 'k.yao@exemple.test',
+        must_change_password: true,
+        invitation: { status: 'envoyee', label: 'Invitation envoyée', sent_at: '2026-12-08T09:00:00+00:00', expires_at: '2026-12-09T09:00:00+00:00', error: null },
+    };
+
+    it('montre l’état des invitations et renvoie une invitation sans jamais afficher le mot de passe', async () => {
+        const user = userEvent.setup();
+        vi.mocked(listUsers).mockResolvedValue({ data: [ADMIN_ROW, FAILED, SENT], meta: { current_page: 1, last_page: 1, per_page: 25, total: 3, from: 1, to: 3 } });
+        vi.mocked(getUser).mockResolvedValue(FAILED);
+        vi.mocked(resetUserPassword).mockResolvedValue({ credentialsSent: true, message: 'Nouveau mot de passe temporaire généré. L’invitation a été envoyée par e-mail à f.bamba@exemple.test.' });
+        renderApp(PATH);
+
+        const failedRow = (await screen.findByRole('button', { name: 'Fatou Bamba' })).closest('tr') as HTMLElement;
+        expect(within(failedRow).getByText('Invitation non envoyée')).toBeInTheDocument();
+        const sentRow = screen.getByRole('button', { name: 'Koffi Yao' }).closest('tr') as HTMLElement;
+        expect(within(sentRow).getByText('Invitation envoyée')).toHaveAttribute('title', expect.stringContaining('Dernier envoi le 08/12/2026'));
+        // Compte sans invitation en cours : aucune pastille.
+        expect(within(screen.getByText('admin@exemple.test').closest('tr') as HTMLElement).queryByText(/Invitation|Mot de passe à changer/)).not.toBeInTheDocument();
+
+        await user.click(screen.getByRole('button', { name: 'Fiche de Fatou Bamba' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Fatou Bamba' });
+        expect(await within(dialog).findByText('Le serveur de messagerie est injoignable.')).toBeInTheDocument();
+        expect(within(dialog).getByText(/Aucun envoi réussi/)).toBeInTheDocument();
+
+        await user.click(within(dialog).getByRole('button', { name: 'Renvoyer l’invitation' }));
+        const confirm = await screen.findByRole('dialog', { name: 'Renvoyer l’invitation ?' });
+        await user.click(within(confirm).getByRole('button', { name: 'Générer et envoyer' }));
+
+        await waitFor(() => expect(vi.mocked(resetUserPassword).mock.calls[0]?.[0]).toBe(2));
+        const messages = screen.getByLabelText('Messages de l’application');
+        expect(await within(messages).findByText('Invitation renvoyée')).toBeInTheDocument();
+        expect(within(messages).getByText(/envoyée par e-mail à f.bamba@exemple.test/)).toBeInTheDocument();
+    }, 30000);
 });
 
 describe('groupes d’utilisateurs (étape D)', () => {

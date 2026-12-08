@@ -1,8 +1,9 @@
-import { Eye, KeyRound, Lock, Pencil, ShieldCheck } from 'lucide-react';
+import { Eye, Lock, Pencil, ShieldCheck } from 'lucide-react';
 
 import type { AdminUser } from '@/api/admin';
 import { Badge } from '@/components/ui/Badge';
 import { Switch } from '@/components/ui/Switch';
+import { InvitationBadge } from '@/features/admin/users/InvitationBadge';
 import { roleIcon } from '@/features/admin/users/roleIcons';
 import { formatDateTime, formatTime, initials } from '@/lib/format';
 
@@ -101,11 +102,7 @@ export function UsersTable({ users, currentUserId, onOpen, onEdit, onToggleActiv
                                                 Verrouillé jusqu'à {formatTime(user.locked_until)}
                                             </Badge>
                                         )}
-                                        {user.must_change_password && (
-                                            <Badge tone="gold" icon={<KeyRound aria-hidden="true" className="size-3" />}>
-                                                Mot de passe à changer
-                                            </Badge>
-                                        )}
+                                        <InvitationBadge user={user} />
                                     </div>
                                 </td>
                                 <td className="px-3 py-2.5 whitespace-nowrap text-ink-2 tabular-nums">

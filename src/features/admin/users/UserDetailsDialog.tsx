@@ -1,4 +1,4 @@
-import { KeyRound, LockOpen, Pencil, ShieldCheck, User as UserIcon } from 'lucide-react';
+import { LockOpen, Pencil, Send, ShieldCheck, User as UserIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import type { AdminUser } from '@/api/admin';
@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { ExtraPermissionsSection } from '@/features/admin/users/ExtraPermissionsSection';
+import { InvitationDetails } from '@/features/admin/users/InvitationBadge';
 import { COMPANY_WIDE_ROLES, PerimeterSection } from '@/features/admin/users/PerimeterSection';
 import { TransferPrimaryDialog } from '@/features/admin/users/TransferPrimaryDialog';
 import { useUser } from '@/features/admin/users/useUsersAdmin';
@@ -67,8 +68,8 @@ export function UserDetailsDialog({ userId, onClose, onEdit, onResetPassword, on
                         )}
                         {!protectedPrimary && (
                             <>
-                                <Button variant="secondary" onClick={() => onResetPassword(user)} icon={<KeyRound aria-hidden="true" className="size-4" />}>
-                                    Renvoyer les identifiants
+                                <Button variant="secondary" onClick={() => onResetPassword(user)} icon={<Send aria-hidden="true" className="size-4" />}>
+                                    Renvoyer l’invitation
                                 </Button>
                                 <Button onClick={() => onEdit(user)} icon={<Pencil aria-hidden="true" className="size-4" />}>
                                     Modifier
@@ -102,6 +103,9 @@ export function UserDetailsDialog({ userId, onClose, onEdit, onResetPassword, on
                             : user.password_changed_at
                               ? `Modifié le ${formatDateTime(user.password_changed_at)}`
                               : 'Non renseigné'}
+                    </Row>
+                    <Row label="Invitation">
+                        <InvitationDetails user={user} />
                     </Row>
                     <Row label="Dernière connexion">{user.last_login_at ? formatDateTime(user.last_login_at) : 'Jamais connecté'}</Row>
                     <Row label="Création du compte">

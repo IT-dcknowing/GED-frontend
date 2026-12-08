@@ -23,8 +23,23 @@ export type AdminUser = {
     locked_until: string | null;
     last_login_at: string | null;
     password_changed_at: string | null;
+    /** Invitation (08/12/2026) : état de l'e-mail des identifiants ; null pour un compte plus ancien. */
+    invitation?: Invitation | null;
     created_at: string | null;
     created_by: Ref | null;
+};
+
+export type InvitationStatus = 'en_attente' | 'envoyee' | 'echec' | 'expiree' | 'acceptee';
+
+export type Invitation = {
+    status: InvitationStatus;
+    label: string;
+    /** Dernier envoi réussi. */
+    sent_at: string | null;
+    /** Fin de validité du mot de passe temporaire. */
+    expires_at: string | null;
+    /** Cause d'un échec d'envoi, lisible (jamais le détail technique). */
+    error: string | null;
 };
 
 export type Paginated<T> = {
@@ -110,7 +125,7 @@ export async function setUserActive(id: number, active: boolean): Promise<AdminU
     return data.data;
 }
 
-/** Nouveau mot de passe généré et envoyé par e-mail au titulaire (« Renvoyer les identifiants »). */
+/** Nouveau mot de passe temporaire généré et envoyé par e-mail au titulaire (« Renvoyer l’invitation »). */
 export async function resetUserPassword(id: number): Promise<CredentialsOutcome> {
     const { data } = await api.post<CredentialsBody>(`/admin/users/${id}/reset-password`);
 

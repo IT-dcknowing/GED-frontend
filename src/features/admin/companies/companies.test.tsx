@@ -132,7 +132,7 @@ describe('module Compagnies', () => {
                 created_by: null,
             },
             credentialsSent: true,
-            message: 'Administrateur créé. Les identifiants de connexion ont été envoyés par e-mail à admin@nvc.test.',
+            message: 'Administrateur créé. L’invitation a été envoyée par e-mail à admin@nvc.test.',
         });
         renderApp(PATH);
 
@@ -152,48 +152,41 @@ describe('module Compagnies', () => {
         await userEvent.type(within(adminDialog).getByLabelText('Adresse e-mail professionnelle *'), 'admin@nvc.test');
         await userEvent.click(within(adminDialog).getByRole('button', { name: 'Créer l’administrateur' }));
 
-        await waitFor(() => expect(createCompanyAdministrator).toHaveBeenCalledWith(2, { name: 'Admin NVC', email: 'admin@nvc.test', must_change_password: false }));
+        await waitFor(() => expect(createCompanyAdministrator).toHaveBeenCalledWith(2, { name: 'Admin NVC', email: 'admin@nvc.test' }));
         const messages = screen.getByLabelText('Messages de l’application');
         expect(await within(messages).findByText('Administrateur créé')).toBeInTheDocument();
-        expect(within(messages).getByText(/envoyés par e-mail à admin@nvc.test/)).toBeInTheDocument();
+        expect(within(messages).getByText(/invitation a été envoyée par e-mail à admin@nvc.test/)).toBeInTheDocument();
     }, 20000);
 
-    it('crée l’administrateur avec un mot de passe défini par le Super Administrateur', async () => {
+    it('crée l’administrateur sans aucun champ de mot de passe : l’invitation part par e-mail', async () => {
         vi.mocked(createCompanyAdministrator).mockResolvedValue({
             user: {
                 id: 9, name: 'Admin DCK', email: 'admin@dck.test', role: { key: 'admin_compagnie', label: 'Administrateur de compagnie' },
                 department: null, company: { id: 1, code: 'DCK', name: 'DC-KNOWING' }, is_active: true, must_change_password: true,
                 locked_until: null, last_login_at: null, password_changed_at: null, created_at: null, created_by: null,
             },
-            credentialsSent: true,
-            message: 'Administrateur créé. Les identifiants de connexion ont été envoyés par e-mail à admin@dck.test.',
+            credentialsSent: false,
+            message: 'Administrateur créé. L’invitation n’a pas pu être envoyée : le serveur de messagerie est injoignable. Corrigez le problème, puis utilisez « Renvoyer l’invitation » sur ce compte.',
         });
         renderApp(PATH);
 
         const table = await screen.findByRole('table', {}, LAZY);
         await userEvent.click(within(table).getAllByRole('button', { name: /Ajouter un administrateur/ })[0]!);
         const dialog = await screen.findByRole('dialog', { name: 'Ajouter un administrateur' });
+        expect(within(dialog).queryByLabelText(/Mot de passe/)).not.toBeInTheDocument();
+        expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument();
+        expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+        expect(dialog).toHaveTextContent('mot de passe temporaire, généré automatiquement et jamais affiché');
+
         await userEvent.type(within(dialog).getByLabelText('Nom complet *'), 'Admin DCK');
         await userEvent.type(within(dialog).getByLabelText('Adresse e-mail professionnelle *'), 'admin@dck.test');
-        await userEvent.click(within(dialog).getByRole('radio', { name: /Définir le mot de passe/ }));
-
-        // Politique de mot de passe vérifiée avant l'envoi.
-        await userEvent.type(within(dialog).getByLabelText('Mot de passe *'), 'court');
-        await userEvent.click(within(dialog).getByRole('button', { name: 'Créer l’administrateur' }));
-        expect(await within(dialog).findByText('Au moins 8 caractères, avec une majuscule, une minuscule et un chiffre.')).toBeInTheDocument();
-        expect(createCompanyAdministrator).not.toHaveBeenCalled();
-
-        await userEvent.clear(within(dialog).getByLabelText('Mot de passe *'));
-        await userEvent.type(within(dialog).getByLabelText('Mot de passe *'), 'AdminDck2026');
-        await userEvent.type(within(dialog).getByLabelText('Confirmation *'), 'AdminDck2026');
-        await userEvent.click(within(dialog).getByRole('checkbox', { name: /Exiger un changement/ }));
         await userEvent.click(within(dialog).getByRole('button', { name: 'Créer l’administrateur' }));
 
-        await waitFor(() => expect(createCompanyAdministrator).toHaveBeenCalledWith(1, {
-            name: 'Admin DCK', email: 'admin@dck.test', password: 'AdminDck2026', password_confirmation: 'AdminDck2026', must_change_password: true,
-        }));
-        expect(await screen.findByText('Administrateur créé')).toBeInTheDocument();
-        expect(screen.queryByRole('dialog', { name: 'Compte créé' })).not.toBeInTheDocument();
+        await waitFor(() => expect(createCompanyAdministrator).toHaveBeenCalledWith(1, { name: 'Admin DCK', email: 'admin@dck.test' }));
+        // Échec de la messagerie : avertissement en haut à droite, avec la cause et le renvoi possible.
+        const messages = screen.getByLabelText('Messages de l’application');
+        expect(await within(messages).findByText('Invitation non envoyée')).toBeInTheDocument();
+        expect(within(messages).getByText(/serveur de messagerie est injoignable/)).toBeInTheDocument();
     }, 30000);
 
     it('annonce le code généré à partir du nom, sans le faire saisir', async () => {

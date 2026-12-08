@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { KeyRound, Mail, User as UserIcon, UserPlus } from 'lucide-react';
+import { Mail, Send, User as UserIcon, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -13,34 +13,14 @@ import { Modal } from '@/components/ui/Modal';
 import { useCreateCompanyAdministrator } from '@/features/admin/companies/useCompaniesModule';
 import { applyServerErrors } from '@/lib/serverErrors';
 
-/** Même politique que le serveur (StrongPassword) : 8 à 64 caractères, majuscule, minuscule et chiffre. */
-const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,64}$/;
-
-const schema = z
-    .object({
-        name: z.string().trim().min(2, 'Saisissez le nom complet (2 caractères minimum).').max(255, 'Nom trop long.'),
-        email: z.string().trim().min(1, 'Saisissez l’adresse e-mail.').pipe(z.email('Cette adresse e-mail n’est pas valide.')),
-        mode: z.enum(['generate', 'define']),
-        password: z.string(),
-        password_confirmation: z.string(),
-        must_change_password: z.boolean(),
-    })
-    .superRefine((values, ctx) => {
-        if (values.mode !== 'define') return;
-        if (!PASSWORD_RULE.test(values.password)) {
-            ctx.addIssue({
-                code: 'custom',
-                path: ['password'],
-                message: 'Au moins 8 caractères, avec une majuscule, une minuscule et un chiffre.',
-            });
-        } else if (values.password !== values.password_confirmation) {
-            ctx.addIssue({ code: 'custom', path: ['password_confirmation'], message: 'Les deux mots de passe ne sont pas identiques.' });
-        }
-    });
+const schema = z.object({
+    name: z.string().trim().min(2, 'Saisissez le nom complet (2 caractères minimum).').max(255, 'Nom trop long.'),
+    email: z.string().trim().min(1, 'Saisissez l’adresse e-mail.').pipe(z.email('Cette adresse e-mail n’est pas valide.')),
+});
 
 type FormValues = z.infer<typeof schema>;
 
-const FIELDS = ['name', 'email', 'password', 'password_confirmation', 'must_change_password'] as const;
+const FIELDS = ['name', 'email'] as const;
 
 type CompanyAdministratorDialogProps = {
     /** null : fenêtre fermée. */
@@ -52,8 +32,8 @@ type CompanyAdministratorDialogProps = {
 
 /**
  * Création de l'administrateur d'une compagnie par le Super Administrateur (décision M1), ouverte
- * aussitôt l'organisation créée. Identifiants initiaux (02/12/2026) : mot de passe généré ou défini,
- * changement à la première connexion exigé ou non (non exigé par défaut).
+ * aussitôt l'organisation créée. Invitations (08/12/2026) : aucun mot de passe à saisir ; il est généré
+ * par le serveur, envoyé par e-mail à l'administrateur et à changer à sa première connexion.
  */
 export function CompanyAdministratorDialog({ company, onClose, onCreated }: CompanyAdministratorDialogProps) {
     const mutation = useCreateCompanyAdministrator();
@@ -64,17 +44,14 @@ export function CompanyAdministratorDialog({ company, onClose, onCreated }: Comp
         handleSubmit,
         reset,
         setError,
-        watch,
         formState: { errors },
     } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
     useEffect(() => {
         if (!company) return;
         setServerError(null);
-        reset({ name: '', email: '', mode: 'generate', password: '', password_confirmation: '', must_change_password: false });
+        reset({ name: '', email: '' });
     }, [company, reset]);
-
-    const mode = watch('mode');
 
     const onSubmit = handleSubmit((values) => {
         if (!company) return;
@@ -82,12 +59,7 @@ export function CompanyAdministratorDialog({ company, onClose, onCreated }: Comp
         mutation.mutate(
             {
                 companyId: company.id,
-                payload: {
-                    name: values.name,
-                    email: values.email,
-                    must_change_password: values.must_change_password,
-                    ...(values.mode === 'define' ? { password: values.password, password_confirmation: values.password_confirmation } : {}),
-                },
+                payload: { name: values.name, email: values.email },
             },
             {
                 onSuccess: ({ user, ...sent }) => onCreated(user, sent),
@@ -127,50 +99,13 @@ export function CompanyAdministratorDialog({ company, onClose, onCreated }: Comp
                     <IconInput label="Adresse e-mail professionnelle *" icon={Mail} type="email" autoComplete="off" error={errors.email?.message} {...register('email')} />
                 </div>
 
-                <fieldset className="mb-3">
-                    <legend className="mb-[5px] text-xs font-semibold text-ink-2">Mot de passe initial</legend>
-                    <div className="grid gap-2.5 sm:grid-cols-2">
-                        {(
-                            [
-                                ['generate', 'Générer un mot de passe', 'Envoyé directement par e-mail à l’administrateur : il ne vous est pas affiché.'],
-                                ['define', 'Définir le mot de passe', 'Vous le saisissez ici ; il est aussi envoyé par e-mail à l’administrateur.'],
-                            ] as const
-                        ).map(([value, label, description]) => (
-                            <label
-                                key={value}
-                                className={`flex cursor-pointer items-start gap-2.5 rounded-[10px] border px-3 py-2.5 text-[13px] hover:border-contour ${mode === value ? 'border-or bg-sable' : 'border-line-soft bg-white'}`}
-                            >
-                                <input type="radio" value={value} className="mt-0.5 size-4 accent-or" {...register('mode')} />
-                                <span>
-                                    <span className="block font-semibold text-ink">{label}</span>
-                                    <span className="block text-[12px] leading-snug text-ink-3">{description}</span>
-                                </span>
-                            </label>
-                        ))}
-                    </div>
-                </fieldset>
-
-                {mode === 'define' && (
-                    <div className="grid gap-x-3 sm:grid-cols-2">
-                        <IconInput label="Mot de passe *" icon={KeyRound} type="password" autoComplete="new-password" error={errors.password?.message} {...register('password')} />
-                        <IconInput
-                            label="Confirmation *"
-                            icon={KeyRound}
-                            type="password"
-                            autoComplete="new-password"
-                            error={errors.password_confirmation?.message}
-                            {...register('password_confirmation')}
-                        />
-                    </div>
-                )}
-
-                <label className="flex items-start gap-2.5 text-[13px] text-ink-2">
-                    <input type="checkbox" className="mt-0.5 size-4 accent-or" {...register('must_change_password')} />
+                <p className="mb-1 flex items-start gap-2 text-[12.5px] leading-relaxed text-ink-2">
+                    <Send aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-or-brun" />
                     <span>
-                        Exiger un changement de mot de passe à la première connexion
-                        <span className="block text-[12px] text-ink-3">Recommandé si le mot de passe est transmis à un tiers.</span>
+                        Une invitation est envoyée à cette adresse avec un <strong className="font-semibold text-ink">mot de passe temporaire</strong>, généré
+                        automatiquement et jamais affiché. L’administrateur le remplace par le sien à sa première connexion.
                     </span>
-                </label>
+                </p>
             </form>
         </Modal>
     );

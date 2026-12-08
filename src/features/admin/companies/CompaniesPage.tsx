@@ -169,10 +169,10 @@ export function CompaniesPage() {
                 onClose={() => setAdminFor(null)}
                 onCreated={(_user, sent) => {
                     setAdminFor(null);
-                    // Identifiants envoyés par e-mail ; en cas d'échec de la messagerie, avertissement.
+                    // Invitation envoyée par e-mail ; en cas d'échec de la messagerie, avertissement avec sa cause.
                     toast(sent.credentialsSent
                         ? { tone: 'success', title: 'Administrateur créé', message: sent.message }
-                        : { tone: 'warning', title: 'Identifiants non envoyés', message: sent.message });
+                        : { tone: 'warning', title: 'Invitation non envoyée', message: sent.message });
                 }}
             />
 
