@@ -2,7 +2,7 @@ import { Plus, Share2, Stamp, Upload, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 
 import { apiErrorMessage } from '@/api/client';
-import { DEPOSIT_BATCH_SIZE, PartialDepositError, folderLabel, formatSize, type DocumentTypeOption, type ExplorerClient, type Space } from '@/api/explorer';
+import { DEPOSIT_BATCH_SIZE, PartialDepositError, fetchValidators, folderLabel, formatSize, type DocumentTypeOption, type ExplorerClient, type Space } from '@/api/explorer';
 import { FormAlert } from '@/components/form/FormAlert';
 import { Select } from '@/components/form/SelectField';
 import { Button } from '@/components/ui/Button';
@@ -14,6 +14,18 @@ import { RecipientPicker } from '@/features/explorer/RecipientPicker';
 import { ancestors, buildIndex, findTarget, flatten } from '@/features/explorer/tree';
 import { useDeposit, useDepositRules, useDocumentTypes, useTree } from '@/features/explorer/useExplorer';
 import { serverFieldErrors } from '@/lib/serverErrors';
+
+/** Sélecteur des valideurs (09/12/2026) : comptes qui peuvent valider un document de ce dossier. */
+const VALIDATOR_LABELS = {
+    selected: 'Valideurs choisis',
+    search: 'Rechercher un valideur',
+    list: 'Valideurs possibles',
+    placeholder: 'Rechercher par nom, département ou rôle',
+    loading: 'Chargement des valideurs',
+    empty: 'Aucun autre compte ne peut valider un document de ce dossier.',
+    noMatch: 'Aucun valideur ne correspond.',
+    max: (max: number) => `${max} valideurs au plus`,
+};
 
 export type DepositPreset = { space: Space; clientId: number | null; folderId: number | null; files: File[] };
 
@@ -82,6 +94,8 @@ export function DepositDialog({
     const [prefilled, setPrefilled] = useState(false);
     // Type soumis à validation : transmis au circuit (par défaut) ou gardé en brouillon.
     const [submitNow, setSubmitNow] = useState(true);
+    // Valideurs choisis (09/12/2026, facultatif) : sans choix, le circuit du type s'applique.
+    const [validators, setValidators] = useState<number[]>([]);
     // Partage nominatif (série 2, point 6.1) : consultation seule, distinct de la validation.
     const [shareWith, setShareWith] = useState<number[]>([]);
     const canShare = hasPermission(me, 'documents.upload') || hasPermission(me, 'documents.edit');
@@ -115,6 +129,7 @@ export function DepositDialog({
         setPrefilled(false);
         setSubmitNow(true);
         setShareWith([]);
+        setValidators([]);
     }, [preset, clients]);
 
     // Type, exercice et sous-dossier proposés à partir du dossier ouvert.
@@ -145,6 +160,9 @@ export function DepositDialog({
     const subOptions = base ? flatten(index, base.id) : [];
     const cabOptions = space === 'cabinet' ? flatten(index).filter(({ folder }) => folder.accepts_documents) : [];
     const target = space === 'cabinet' ? (cabFolderId ? index.byId.get(cabFolderId) : undefined) : subId ? index.byId.get(subId) : base;
+    const targetId = target?.id ?? null;
+    // Autre dossier de destination : les valideurs possibles changent, le choix repart de zéro.
+    useEffect(() => setValidators([]), [targetId]);
     const owner = space === 'cabinet' ? (enterprise ? (me?.company?.code ?? 'CAB') : 'CAB') : (client?.code ?? 'CLIENT');
     const nameFor = (file: File | null) => {
         const lib = files.length <= 1 && label.trim() ? label : file ? file.name.replace(/\.[^.]+$/, '') : 'document';
@@ -187,6 +205,7 @@ export function DepositDialog({
                 amount: space === 'client' ? amount : '',
                 files,
                 submit: type.requires_validation ? submitNow : undefined,
+                validators: type.requires_validation && validators.length ? validators : undefined,
                 share_with: shareWith.length ? shareWith : undefined,
             },
             {
@@ -498,6 +517,28 @@ export function DepositDialog({
                                     {type.circuit?.steps.length ? ` : ${type.circuit.steps.map((label, i) => `${i + 1}. ${label}`).join(' → ')}` : ''}. Le document est
                                     transmis automatiquement aux valideurs de la première étape ; personne ne valide son propre dépôt.
                                 </p>
+                                {target && (
+                                    <div className="mt-2.5">
+                                        <p className="mb-1.5 text-[12.5px] font-semibold text-ink">
+                                            Valideurs <span className="font-normal text-ink-3">(facultatif)</span>
+                                        </p>
+                                        <RecipientPicker
+                                            key={target.id}
+                                            value={validators}
+                                            onChange={setValidators}
+                                            enabled={preset !== null}
+                                            source={{ key: ['documents', 'validators', target.id], load: () => fetchValidators(target.id) }}
+                                            labels={VALIDATOR_LABELS}
+                                        />
+                                        <p className="mt-1.5 text-[12px] text-ink-3">
+                                            {validators.length === 0
+                                                ? 'Sans choix, le document part aux valideurs prévus par le circuit.'
+                                                : validators.length === 1
+                                                  ? 'Seule la personne choisie recevra et validera ce document à la première étape.'
+                                                  : 'Les personnes choisies sont prévenues ; la validation de l’une d’elles suffit pour la première étape.'}
+                                        </p>
+                                    </div>
+                                )}
                                 <label className="mt-2 flex items-center gap-2 text-[13px] text-ink">
                                     <input type="checkbox" className="accent-or" checked={!submitNow} onChange={(event) => setSubmitNow(!event.target.checked)} />
                                     Garder en brouillon (transmettre plus tard)

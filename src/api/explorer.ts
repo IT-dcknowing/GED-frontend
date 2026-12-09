@@ -114,7 +114,18 @@ export type DepositPayload = {
     submit?: boolean;
     /** Partage nominatif (consultation seule), distinct de la transmission pour validation. */
     share_with?: number[];
+    /** Valideurs choisis (09/12/2026, facultatif) : remplacent la première étape du circuit ; l'un d'eux suffit. */
+    validators?: number[];
 };
+
+/** Comptes qui peuvent valider un document déposé dans ce dossier (déposant exclu). */
+export async function fetchValidators(folderId: number): Promise<{ data: { id: number; name: string; department: string | null; role: string | null }[]; max: number }> {
+    const { data } = await api.get<{ data: { id: number; name: string; department: string | null; role: string | null }[]; max: number }>('/documents/validators', {
+        params: { folder_id: folderId },
+    });
+
+    return data;
+}
 
 export async function listExplorerClients(): Promise<{ clients: ExplorerClient[]; cabinet: boolean }> {
     const { data } = await api.get<{ data: ExplorerClient[]; meta: { cabinet: boolean } }>('/explorer/clients');
@@ -208,6 +219,7 @@ async function depositBatch(payload: DepositPayload, onProgress?: (ratio: number
     payload.files.forEach((file) => form.append('files[]', file));
     if (payload.submit === false) form.append('submit', '0');
     (payload.share_with ?? []).forEach((id) => form.append('share_with[]', String(id)));
+    (payload.validators ?? []).forEach((id) => form.append('validators[]', String(id)));
 
     const { data } = await api.post<{ data: ExplorerDocument[]; folder_id: number }>('/documents', form, {
         onUploadProgress: (event) => onProgress?.(event.total ? event.loaded / event.total : 0),

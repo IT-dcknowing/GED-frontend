@@ -42,6 +42,13 @@ vi.mock('@/api/explorer', async (importOriginal) => ({
     fetchTree: vi.fn(),
     listDocumentTypes: vi.fn(),
     fetchDepositRules: vi.fn().mockResolvedValue({ formats: ['pdf', 'docx', 'zip'], max_mb: 500 }),
+    fetchValidators: vi.fn().mockResolvedValue({
+        data: [
+            { id: 4, name: 'Jean-Baptiste Koffi', department: 'Comptabilité', role: 'Responsable de Département' },
+            { id: 6, name: 'Awa Traoré', department: null, role: 'Directeur du Cabinet' },
+        ],
+        max: 10,
+    }),
     listDocuments: vi.fn(),
     depositDocuments: vi.fn(),
     deleteDocument: vi.fn(),
@@ -291,6 +298,13 @@ describe('Explorateur documentaire', () => {
         expect(validation).toHaveTextContent('« Deux niveaux » : 1. Contrôle du département → 2. Visa de la Direction');
         expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument();
 
+        // Valideurs choisis (09/12/2026, facultatif) : seuls les valideurs possibles du dossier sont proposés.
+        expect(validation).toHaveTextContent('Sans choix, le document part aux valideurs prévus par le circuit.');
+        await user.type(await within(validation).findByRole('searchbox', { name: 'Rechercher un valideur' }), 'koffi');
+        await user.click(within(validation).getByRole('button', { name: /Jean-Baptiste Koffi/ }));
+        expect(within(within(validation).getByRole('list', { name: 'Valideurs choisis' })).getByText('Jean-Baptiste Koffi')).toBeInTheDocument();
+        expect(validation).toHaveTextContent('Seule la personne choisie recevra et validera ce document');
+
         const sharing = within(dialog).getByRole('region', { name: 'Partage avec des collaborateurs' });
         await user.type(await within(sharing).findByRole('searchbox', { name: 'Rechercher un collaborateur' }), 'social');
         expect(within(sharing).queryByText('Yann Gomis')).not.toBeInTheDocument();
@@ -300,7 +314,7 @@ describe('Explorateur documentaire', () => {
         await user.upload(dialog.querySelector('input[type="file"]') as HTMLInputElement, new File(['%PDF-1.4'], 'scan.pdf', { type: 'application/pdf' }));
         await user.click(within(dialog).getByRole('button', { name: 'Déposer' }));
         await waitFor(() => expect(depositDocuments).toHaveBeenCalled());
-        expect(vi.mocked(depositDocuments).mock.calls[0]![0]).toMatchObject({ submit: true, share_with: [9] });
+        expect(vi.mocked(depositDocuments).mock.calls[0]![0]).toMatchObject({ submit: true, share_with: [9], validators: [4] });
     }, 30000);
 
     it('partage un document déjà déposé depuis sa fiche, en consultation', async () => {
