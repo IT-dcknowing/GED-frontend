@@ -76,7 +76,8 @@ describe('AUTH-01 connexion', () => {
     });
 
     it('redirige vers la connexion quand aucune session n’est ouverte', async () => {
-        const { router } = renderApp('/');
+        // La racine affiche la page de présentation (09/12/2026) ; une page de l'application mène à la connexion.
+        const { router } = renderApp('/acces-refuse');
 
         expect(await screen.findByRole('heading', { name: 'Connexion sécurisée' })).toBeInTheDocument();
         expect(router.state.location.pathname).toBe('/connexion');

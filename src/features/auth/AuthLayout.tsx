@@ -1,5 +1,6 @@
 import { Archive, FolderTree, Stamp, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import { APP_LOGO_URL, PLATFORM_NAME } from '@/lib/platform';
 
@@ -86,7 +87,10 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
                 </div>
 
                 <p className="relative z-10 text-[11.5px] text-[#8d8468]">
-                    {PLATFORM_NAME} · Accès réservé aux personnes autorisées
+                    {PLATFORM_NAME} · Accès réservé aux personnes autorisées ·{' '}
+                    <Link to="/" className="text-contour underline-offset-2 hover:text-or-clair hover:underline">
+                        Découvrir la plateforme
+                    </Link>
                 </p>
             </section>
 

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { apiErrorMessage } from '@/api/client';
@@ -6,6 +6,9 @@ import { Button } from '@/components/ui/Button';
 import { FullPageStatus } from '@/components/ui/FullPageStatus';
 import { AccessDeniedPage } from '@/features/errors/AccessDeniedPage';
 import { hasOrganizationModule, hasPermission, useCurrentUser } from '@/features/auth/useAuth';
+
+// Page de présentation (09/12/2026) : chargée à la demande, seulement pour un visiteur à la racine.
+const LandingPage = lazy(() => import('@/features/landing/LandingPage'));
 
 /*
 | Gardes de navigation. Elles améliorent l'expérience mais ne protègent rien à elles seules :
@@ -32,6 +35,15 @@ export function RequireAuth() {
     if (isError) return <ServerUnreachable error={error} retry={() => void refetch()} />;
 
     if (!user) {
+        // Racine du site : page de présentation publique ; toute autre page mène à la connexion.
+        if (location.pathname === '/') {
+            return (
+                <Suspense fallback={<FullPageStatus />}>
+                    <LandingPage />
+                </Suspense>
+            );
+        }
+
         return <Navigate to="/connexion" replace state={{ from: location.pathname + location.search }} />;
     }
 
