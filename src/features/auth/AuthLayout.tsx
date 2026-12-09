@@ -1,8 +1,7 @@
 import { Archive, FolderTree, Stamp, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { BrandMark } from '@/components/ui/BrandMark';
-import { PLATFORM_NAME } from '@/lib/platform';
+import { APP_LOGO_URL, PLATFORM_NAME } from '@/lib/platform';
 
 const FEATURES: { icon: LucideIcon; title: string; text: string }[] = [
     {
@@ -48,14 +47,14 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
                     className="pointer-events-none absolute -top-[120px] -right-[120px] size-[420px] rounded-full border border-or/22 shadow-[0_0_0_40px_rgba(201,162,39,0.05),0_0_0_90px_rgba(201,162,39,0.03)]"
                 />
 
-                <div className="relative z-10 flex items-center gap-[13px]">
-                    <BrandMark size="lg" initials={PLATFORM_NAME} />
-                    <div className="min-w-0">
-                        <p className="font-display text-[19px] font-extrabold tracking-[0.4px] whitespace-nowrap text-[#f6efdd]">
-                            {PLATFORM_NAME}
-                        </p>
-                        <p className="text-[10.5px] tracking-[1.6px] whitespace-nowrap text-contour uppercase">Gestion documentaire</p>
-                    </div>
+                {/* Logo officiel de la GED (09/12/2026). */}
+                <div className="relative z-10 flex items-center gap-4">
+                    <img src={APP_LOGO_URL} alt={PLATFORM_NAME} width={720} height={388} className="h-[56px] w-auto min-[941px]:h-[84px]" />
+                    <p className="border-l border-contour/30 pl-4 text-[10.5px] leading-[1.5] tracking-[1.6px] text-contour uppercase">
+                        Gestion
+                        <br />
+                        documentaire
+                    </p>
                 </div>
 
                 <div className="relative z-10 my-[26px] mb-2.5 max-w-[480px] min-[941px]:my-auto">

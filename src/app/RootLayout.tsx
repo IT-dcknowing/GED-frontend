@@ -8,7 +8,7 @@ import { CURRENT_USER_KEY } from '@/features/auth/useAuth';
 
 /**
  * Racine de toutes les pages : traduit les signaux de l'API en redirections.
- * - session expirée (30 minutes d'inactivité, règle E1) ou compte désactivé (règle E3) :
+ * - session expirée (60 minutes d'inactivité, règle E1) ou compte désactivé (règle E3) :
  *   données effacées du navigateur, retour à la connexion avec un message ;
  * - mot de passe temporaire non changé (règle B4) : écran de première connexion.
  */

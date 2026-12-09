@@ -23,7 +23,7 @@ function formatRemaining(ms: number): string {
 }
 
 /**
- * Inactivité (règle E1) : après le délai fixé par le serveur (30 minutes par défaut) sans action de
+ * Inactivité (règle E1) : après le délai fixé par le serveur (60 minutes par défaut) sans action de
  * l'utilisateur, la session est fermée et l'utilisateur revient à la connexion avec un message.
  * Deux minutes avant, une fenêtre propose de rester connecté. Une action de l'utilisateur relance
  * aussi le délai côté serveur (au plus toutes les 5 minutes), même sans autre requête.

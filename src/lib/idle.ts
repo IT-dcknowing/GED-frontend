@@ -1,5 +1,5 @@
 /*
-| Inactivité (règle E1, 30 minutes par défaut ; la durée vient du serveur : session_idle_minutes).
+| Inactivité (règle E1, 60 minutes par défaut ; la durée vient du serveur : session_idle_minutes).
 |
 | Seules les actions de l'utilisateur comptent (souris, clavier, défilement, toucher). Les
 | rafraîchissements automatiques de l'interface (notifications, pastilles du menu) portent l'en-tête
@@ -18,7 +18,7 @@ const STORAGE_KEY = 'ged.last-activity';
 /** Une action de l'utilisateur relance le délai côté serveur au plus toutes les 5 minutes. */
 export const SERVER_TOUCH_MS = 5 * 60 * 1000;
 
-let limitMs = 30 * 60 * 1000;
+let limitMs = 60 * 60 * 1000;
 let tracking = false;
 let memory = Date.now();
 let lastServerTouch = Date.now();
